@@ -460,6 +460,8 @@ body.in-stereo-vr .exit-vr-btn {
   align-items: center;
   gap: 4px;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   -ms-overflow-style: none;
   scroll-behavior: smooth;
@@ -501,7 +503,7 @@ body.in-stereo-vr .exit-vr-btn {
 .enter-vr-btn {
   position: absolute;
   right: max(22px, env(safe-area-inset-right));
-  bottom: max(64px, calc(env(safe-area-inset-bottom) + 64px));
+  bottom: max(82px, calc(env(safe-area-inset-bottom) + 82px));
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -657,8 +659,10 @@ body.in-stereo-vr .exit-vr-btn {
   }
 
   .room-switcher {
+    left: max(14px, env(safe-area-inset-left));
+    transform: none;
     bottom: max(10px, env(safe-area-inset-bottom));
-    max-width: calc(100vw - 180px);
+    max-width: calc(100vw - 175px);
   }
 
   .enter-vr-btn {

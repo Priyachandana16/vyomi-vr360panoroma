@@ -3,23 +3,39 @@ export const ZONES = [
     id: 'reception',
     name: 'Reception',
     shortName: 'Reception',
-    subtitle: 'Grand Arrival Lounge · 15,000 sq. ft.',
-    initialYaw: 0,
-    nextZone: 'cardio',
+    subtitle: 'Grand Arrival Desk & Lobby · 15,000 sq. ft.',
+    initialYaw: 32,
+    nextZone: 'sofa-area',
   },
   {
-    id: 'cardio',
-    name: 'Cardio Zone',
-    shortName: 'Cardio',
-    subtitle: 'Endurance & Performance Deck',
+    id: 'sofa-area',
+    name: 'Lounge Area',
+    shortName: 'Lounge',
+    subtitle: 'Signature Velvet Lounge & Fitness Showcase',
     initialYaw: 0,
+    nextZone: 'cabins',
+  },
+  {
+    id: 'cabins',
+    name: 'Private Cabins',
+    shortName: 'Cabins',
+    subtitle: 'Manager & Administrator Consultation Suites',
+    initialYaw: 0,
+    nextZone: 'wall',
+  },
+  {
+    id: 'wall',
+    name: 'Feature Wall',
+    shortName: 'Feature Wall',
+    subtitle: 'VYOMI Crest Gallery & Main Entrance',
+    initialYaw: -12,
     nextZone: 'strength',
   },
   {
     id: 'strength',
-    name: 'Panatta Strength',
+    name: 'Strength Floor',
     shortName: 'Strength',
-    subtitle: 'Italian Biomechanics & Free Weights',
+    subtitle: 'Panatta Biomechanics & Free Weights',
     initialYaw: 0,
     nextZone: 'hyrox',
   },
@@ -50,10 +66,26 @@ export const ZONES = [
   {
     id: 'wellness',
     name: 'Wellness Suite',
-    shortName: 'Wellness Suite',
-    subtitle: 'Recovery, Contrast & Restoration',
-    initialYaw: 0,
-    nextZone: 'cardio',
+    shortName: 'Wellness',
+    subtitle: 'Steam, Sauna, Ice Bath & Red Light Therapy',
+    initialYaw: -15,
+    nextZone: 'mens-locker',
+  },
+  {
+    id: 'mens-locker',
+    name: "Men's Locker Room",
+    shortName: "Men's Locker",
+    subtitle: 'Navy & Gold Changing Sanctuary',
+    initialYaw: 4,
+    nextZone: 'womens-locker',
+  },
+  {
+    id: 'womens-locker',
+    name: "Women's Locker Room",
+    shortName: "Women's Locker",
+    subtitle: 'Ladies Dressing & Vanity Lounge',
+    initialYaw: 28,
+    nextZone: 'reception',
   },
 ];
 
@@ -61,40 +93,66 @@ export const ZONE_MAP = Object.fromEntries(ZONES.map((z) => [z.id, z]));
 
 /**
  * Floor-level Matterport-style "Step" ring definitions per room.
- * Placed flat on the floor plane (y = 0.05m, radius = 4.6m) along natural walkways
- * and entrances so they sit cleanly below eye-level and never obstruct wall logos or desks.
+ * Placed flat on the floor plane (y = 0.05m, radius = 4.6m) along open walkways
+ * and entrances so they sit cleanly below eye-level and never obstruct wall logos,
+ * mirrors, or the reception desk.
+ *
+ * Angle convention (matching <a-sky rotation="0 -90 0">):
+ *   angleDeg = (0.5 - u) * 360, where u is horizontal image position [0..1].
  */
 export const HOTSPOTS_BY_ZONE = {
   reception: [
-    { target: 'cardio', label: 'Cardio Zone', angleDeg: -52, radius: 4.6 },
-    { target: 'strength', label: 'Panatta Strength', angleDeg: 8, radius: 4.6 },
-    { target: 'hyrox', label: 'HYROX Arena', angleDeg: 62, radius: 4.6 },
-    { target: 'pilates', label: 'Pilates Studio', angleDeg: 118, radius: 4.6 },
-    { target: 'zumba', label: 'Zumba Studio', angleDeg: 174, radius: 4.6 },
-    { target: 'wellness', label: 'Wellness Suite', angleDeg: -114, radius: 4.6 },
+    { target: 'sofa-area', label: 'Lounge Area', angleDeg: 46, radius: 4.6 },
+    { target: 'strength', label: 'Strength Floor', angleDeg: -64, radius: 4.6 },
+    { target: 'cabins', label: 'Private Cabins', angleDeg: -108, radius: 4.6 },
+    { target: 'wellness', label: 'Wellness Suite', angleDeg: -156, radius: 4.6 },
+    { target: 'wall', label: 'Feature Wall', angleDeg: 160, radius: 4.6 },
   ],
-  cardio: [
-    { target: 'reception', label: 'Back to Reception', angleDeg: -145, radius: 4.6 },
-    { target: 'strength', label: 'Next Zone · Strength', angleDeg: 20, radius: 4.6 },
+  'sofa-area': [
+    { target: 'reception', label: 'Back to Reception', angleDeg: 130, radius: 4.6 },
+    { target: 'strength', label: 'Strength Floor', angleDeg: -72, radius: 4.6 },
+    { target: 'cabins', label: 'Next · Private Cabins', angleDeg: -118, radius: 4.6 },
+    { target: 'pilates', label: 'Pilates Studio', angleDeg: -162, radius: 4.6 },
+  ],
+  cabins: [
+    { target: 'reception', label: 'Back to Reception', angleDeg: 144, radius: 4.6 },
+    { target: 'pilates', label: 'Pilates Studio', angleDeg: 75, radius: 4.6 },
+    { target: 'wall', label: 'Next · Feature Wall', angleDeg: -98, radius: 4.6 },
+    { target: 'strength', label: 'Strength Floor', angleDeg: -146, radius: 4.6 },
+  ],
+  wall: [
+    { target: 'reception', label: 'Back to Reception', angleDeg: -126, radius: 4.6 },
+    { target: 'mens-locker', label: "Men's Locker", angleDeg: -164, radius: 4.6 },
+    { target: 'strength', label: 'Next · Strength Floor', angleDeg: 152, radius: 4.6 },
   ],
   strength: [
-    { target: 'reception', label: 'Back to Reception', angleDeg: -145, radius: 4.6 },
-    { target: 'hyrox', label: 'Next Zone · HYROX', angleDeg: 20, radius: 4.6 },
+    { target: 'hyrox', label: 'Next · HYROX Arena', angleDeg: 0, radius: 4.6 },
+    { target: 'reception', label: 'Back to Reception', angleDeg: -158, radius: 4.6 },
   ],
   hyrox: [
-    { target: 'reception', label: 'Back to Reception', angleDeg: -145, radius: 4.6 },
-    { target: 'pilates', label: 'Next Zone · Pilates', angleDeg: 20, radius: 4.6 },
+    { target: 'pilates', label: 'Next · Pilates Studio', angleDeg: 0, radius: 4.6 },
+    { target: 'strength', label: 'Strength Floor', angleDeg: 120, radius: 4.6 },
+    { target: 'reception', label: 'Back to Reception', angleDeg: -162, radius: 4.6 },
   ],
   pilates: [
-    { target: 'reception', label: 'Back to Reception', angleDeg: -145, radius: 4.6 },
-    { target: 'zumba', label: 'Next Zone · Zumba', angleDeg: 20, radius: 4.6 },
+    { target: 'reception', label: 'Back to Reception', angleDeg: 72, radius: 4.6 },
+    { target: 'zumba', label: 'Next · Zumba Studio', angleDeg: -158, radius: 4.6 },
   ],
   zumba: [
-    { target: 'reception', label: 'Back to Reception', angleDeg: -145, radius: 4.6 },
-    { target: 'wellness', label: 'Next Zone · Wellness Suite', angleDeg: 20, radius: 4.6 },
+    { target: 'pilates', label: 'Pilates Studio', angleDeg: 120, radius: 4.6 },
+    { target: 'reception', label: 'Back to Reception', angleDeg: 168, radius: 4.6 },
+    { target: 'wellness', label: 'Next · Wellness Suite', angleDeg: -155, radius: 4.6 },
   ],
   wellness: [
-    { target: 'reception', label: 'Back to Reception', angleDeg: -145, radius: 4.6 },
-    { target: 'cardio', label: 'Next Zone · Cardio Zone', angleDeg: 20, radius: 4.6 },
+    { target: 'reception', label: 'Back to Reception', angleDeg: 70, radius: 4.6 },
+    { target: 'mens-locker', label: "Next · Men's Locker", angleDeg: -152, radius: 4.6 },
+  ],
+  'mens-locker': [
+    { target: 'reception', label: 'Back to Reception', angleDeg: 148, radius: 4.6 },
+    { target: 'womens-locker', label: "Next · Women's Locker", angleDeg: -162, radius: 4.6 },
+  ],
+  'womens-locker': [
+    { target: 'reception', label: 'Back to Reception', angleDeg: 12, radius: 4.6 },
+    { target: 'sofa-area', label: 'Next · Lounge Area', angleDeg: 58, radius: 4.6 },
   ],
 };

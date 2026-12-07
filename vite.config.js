@@ -4,12 +4,16 @@ import { defineConfig } from 'vite';
 
 const ZONES = [
   'reception',
-  'cardio',
+  'sofa-area',
+  'cabins',
+  'wall',
   'strength',
   'hyrox',
   'pilates',
   'zumba',
   'wellness',
+  'mens-locker',
+  'womens-locker',
 ];
 
 const SUPPORTED_EXTS = ['.png', '.jpg', '.jpeg', '.webp'];

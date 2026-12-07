@@ -444,7 +444,7 @@ function buildRoomSwitcherPills() {
 }
 
 /**
- * Tracks preloading progress of all 7 high-res textures in <a-assets>.
+ * Tracks preloading progress of all high-res textures in <a-assets>.
  */
 function setupAssetPreloader() {
   const images = Array.from(assetsEl.querySelectorAll('img[id^="tex-"]'));
@@ -460,7 +460,7 @@ function setupAssetPreloader() {
     if (loadedCount < total) {
       loaderStatus.textContent = `LOADING 360° ENVIRONMENTS · ${loadedCount} / ${total}`;
     } else {
-      loaderStatus.textContent = 'ALL 7 ENVIRONMENTS READY';
+      loaderStatus.textContent = `ALL ${total} ENVIRONMENTS READY`;
       enterTourBtn.disabled = false;
     }
   };
@@ -634,12 +634,34 @@ function init() {
   setupAssetPreloader();
   setupVRModeHandlers();
 
-  // Ensure crisp full-resolution DPR & sky texture sharpness as soon as renderer starts
+  // Ensure crisp full-resolution DPR, initial arrival orientation, and sky sharpness
+  const applyInitialOrientation = () => {
+    const smoothLook = cameraRigEl?.components?.['vyomi-smooth-look'];
+    if (smoothLook && !state.tourEntered && state.currentZoneId === 'reception') {
+      smoothLook.setOrientation(ZONE_MAP.reception?.initialYaw || 0, 0);
+    }
+  };
+
+  if (cameraRigEl?.components?.['vyomi-smooth-look']) {
+    applyInitialOrientation();
+  } else if (cameraRigEl) {
+    cameraRigEl.addEventListener(
+      'componentinitialized',
+      (e) => {
+        if (e.detail?.name === 'vyomi-smooth-look') {
+          applyInitialOrientation();
+        }
+      },
+      { once: false }
+    );
+  }
+
   const applyQualitySettings = () => {
     if (sceneEl.renderer) {
       sceneEl.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
       sceneEl.resize();
     }
+    applyInitialOrientation();
     sharpenSkyTexture();
   };
 
