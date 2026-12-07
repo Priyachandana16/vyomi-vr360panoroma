@@ -1,0 +1,669 @@
+:root {
+  --bg-matte: #0b0b0c;
+  --text-cream: #faf7f2;
+  --text-cream-muted: rgba(250, 247, 242, 0.68);
+  --gold: #d4af37;
+  --gold-soft: rgba(212, 175, 55, 0.35);
+  --gold-border: rgba(212, 175, 55, 0.48);
+  --glass-bg: rgba(11, 11, 12, 0.62);
+  --glass-bg-elevated: rgba(16, 16, 18, 0.78);
+  --glass-border: rgba(250, 247, 242, 0.14);
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --fade-duration: 450ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-matte);
+  color: var(--text-cream);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+/* A-Frame Canvas Cursor States */
+.a-canvas {
+  cursor: grab;
+}
+
+.a-canvas.is-grabbing {
+  cursor: grabbing !important;
+}
+
+body.is-hotspot-hover .a-canvas {
+  cursor: pointer !important;
+}
+
+/* Hide A-Frame default UI fallback elements if any appear */
+.a-enter-vr,
+.a-orientation-modal {
+  display: none !important;
+}
+
+/* ==========================================================================
+   Comfort Vignette & 450ms Crossfade Overlays
+   ========================================================================== */
+#comfort-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(11, 11, 12, 0) 34%,
+    rgba(11, 11, 12, 0.55) 68%,
+    rgba(11, 11, 12, 0.94) 100%
+  );
+  opacity: 0;
+  transition: opacity var(--fade-duration) cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+#comfort-vignette.is-active {
+  opacity: 1;
+}
+
+#fade-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background-color: var(--bg-matte);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--fade-duration) cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+#fade-overlay.is-active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ==========================================================================
+   Landing & Preloader Overlay
+   ========================================================================== */
+#welcome-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  opacity: 1;
+  transition: opacity 600ms cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 600ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+#welcome-overlay.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.welcome-backdrop {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+      circle at 50% 35%,
+      rgba(212, 175, 55, 0.09) 0%,
+      rgba(11, 11, 12, 0.88) 55%,
+      rgba(11, 11, 12, 0.96) 100%
+    );
+}
+
+.welcome-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 500px;
+  padding: 44px 36px 38px;
+  text-align: center;
+  background: rgba(14, 14, 16, 0.72);
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  border-radius: 24px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.65);
+}
+
+.brand-monogram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+
+.welcome-eyebrow {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  color: var(--gold);
+  margin-bottom: 12px;
+}
+
+.welcome-title {
+  font-family: var(--font-display);
+  font-size: clamp(30px, 5vw, 42px);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  line-height: 1.15;
+  color: var(--text-cream);
+}
+
+.welcome-subtitle {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.34em;
+  color: var(--text-cream-muted);
+}
+
+.welcome-divider {
+  width: 48px;
+  height: 1px;
+  margin: 26px auto;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+
+/* Preloader */
+.loader-container {
+  margin-bottom: 26px;
+}
+
+.loader-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--text-cream-muted);
+  margin-bottom: 10px;
+}
+
+#loader-percent {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.loader-track {
+  width: 100%;
+  height: 3px;
+  background: rgba(250, 247, 242, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.loader-bar {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, rgba(212, 175, 55, 0.7), var(--gold));
+  border-radius: 999px;
+  transition: width 240ms ease-out;
+}
+
+/* Enter Tour CTA */
+.enter-tour-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 210px;
+  padding: 15px 34px;
+  border-radius: 999px;
+  border: 1px solid var(--gold);
+  background: var(--gold);
+  color: var(--bg-matte);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  cursor: pointer;
+  transition: transform 220ms ease, background-color 220ms ease, border-color 220ms ease,
+    opacity 220ms ease;
+}
+
+.enter-tour-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  background: transparent;
+  color: var(--text-cream-muted);
+  border-color: rgba(250, 247, 242, 0.22);
+}
+
+.enter-tour-btn:not(:disabled):hover {
+  background: #e2be4a;
+  border-color: #e2be4a;
+  transform: translateY(-1px);
+}
+
+.enter-tour-btn:not(:disabled):active {
+  transform: translateY(0);
+}
+
+.welcome-hint {
+  margin-top: 20px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgba(250, 247, 242, 0.5);
+}
+
+/* ==========================================================================
+   Non-VR Floating Glassmorphic HUD
+   ========================================================================== */
+.hud {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 450ms ease;
+}
+
+body:not(.is-locked):not(.in-vr) .hud {
+  opacity: 1;
+}
+
+body.in-vr .hud,
+body.in-vr #welcome-overlay {
+  display: none !important;
+}
+
+.exit-vr-btn {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-border);
+  background: var(--glass-bg-elevated);
+  color: var(--text-cream);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  cursor: pointer;
+}
+
+.exit-vr-btn svg {
+  color: var(--gold);
+}
+
+body.in-stereo-vr .exit-vr-btn {
+  display: inline-flex;
+}
+
+/* Top-Left Brand & Zone Indicator */
+.hud-top {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  left: max(20px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.hud-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.hud-brand-name {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--gold);
+}
+
+.hud-brand-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(250, 247, 242, 0.22);
+}
+
+.hud-zone-index {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--text-cream-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-zone-title {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--text-cream);
+}
+
+.hud-zone-subtitle {
+  padding-left: 6px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(250, 247, 242, 0.56);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
+}
+
+/* Side Left/Right Zone Arrows */
+.side-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  color: var(--text-cream);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  pointer-events: auto;
+  cursor: pointer;
+  transition: border-color 200ms ease, color 200ms ease, background-color 200ms ease,
+    transform 200ms ease;
+}
+
+.side-nav-prev {
+  left: max(20px, env(safe-area-inset-left));
+}
+
+.side-nav-next {
+  right: max(20px, env(safe-area-inset-right));
+}
+
+.side-nav-btn:hover {
+  border-color: var(--gold-border);
+  color: var(--gold);
+  background: var(--glass-bg-elevated);
+  transform: translateY(-50%) scale(1.06);
+}
+
+.side-nav-btn:active {
+  transform: translateY(-50%) scale(0.97);
+}
+
+/* Bottom Room-Switcher Bar */
+.room-switcher {
+  position: absolute;
+  left: 50%;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  max-width: calc(100vw - 240px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  pointer-events: auto;
+}
+
+.room-switcher-current {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.room-switcher-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.room-pills {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  scroll-behavior: smooth;
+}
+
+.room-pills::-webkit-scrollbar {
+  display: none;
+}
+
+.room-pill {
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-cream-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 200ms ease, background-color 200ms ease, border-color 200ms ease;
+}
+
+.room-pill:hover {
+  color: var(--text-cream);
+  background: rgba(250, 247, 242, 0.07);
+}
+
+.room-pill.is-active {
+  color: var(--bg-matte);
+  background: var(--gold);
+  border-color: var(--gold);
+  font-weight: 600;
+}
+
+/* Bottom-Right Enter VR Button */
+.enter-vr-btn {
+  position: absolute;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(64px, calc(env(safe-area-inset-bottom) + 64px));
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-border);
+  background: var(--glass-bg-elevated);
+  color: var(--text-cream);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  pointer-events: auto;
+  cursor: pointer;
+  transition: border-color 200ms ease, color 200ms ease, background-color 200ms ease,
+    transform 200ms ease;
+}
+
+.enter-vr-btn svg {
+  color: var(--gold);
+}
+
+.enter-vr-btn:hover {
+  border-color: var(--gold);
+  background: rgba(212, 175, 55, 0.16);
+  transform: translateY(-1px);
+}
+
+.enter-vr-btn:active {
+  transform: translateY(0);
+}
+
+/* Status Toast */
+.hud-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%) translateY(8px);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--glass-bg-elevated);
+  border: 1px solid var(--gold-border);
+  color: var(--text-cream);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 250ms ease, transform 250ms ease;
+}
+
+.hud-toast.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ==========================================================================
+   Responsive Portrait & Compact Landscape Handling
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .room-switcher {
+    max-width: calc(100vw - 32px);
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  .enter-vr-btn {
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
+    right: max(16px, env(safe-area-inset-right));
+  }
+}
+
+@media (max-width: 640px) {
+  .welcome-card {
+    padding: 34px 22px 28px;
+    border-radius: 20px;
+  }
+
+  .hud-top {
+    top: max(14px, env(safe-area-inset-top));
+    left: max(14px, env(safe-area-inset-left));
+    right: max(14px, env(safe-area-inset-right));
+  }
+
+  .hud-brand-pill {
+    padding: 8px 14px;
+    gap: 9px;
+  }
+
+  .hud-brand-name {
+    font-size: 15px;
+  }
+
+  .hud-zone-subtitle {
+    display: none;
+  }
+
+  .side-nav-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .side-nav-prev {
+    left: max(12px, env(safe-area-inset-left));
+  }
+
+  .side-nav-next {
+    right: max(12px, env(safe-area-inset-right));
+  }
+
+  .room-switcher {
+    max-width: calc(100vw - 24px);
+    padding: 5px;
+  }
+
+  .room-pill {
+    padding: 7px 12px;
+    font-size: 11px;
+  }
+
+  .enter-vr-btn {
+    padding: 10px 15px;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 60px);
+    right: max(12px, env(safe-area-inset-right));
+  }
+
+  .hud-toast {
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 112px);
+    max-width: calc(100vw - 32px);
+    text-align: center;
+  }
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .welcome-card {
+    padding: 22px 28px 20px;
+  }
+
+  .welcome-divider {
+    margin: 14px auto;
+  }
+
+  .loader-container {
+    margin-bottom: 16px;
+  }
+
+  .hud-zone-subtitle {
+    display: none;
+  }
+
+  .room-switcher {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    max-width: calc(100vw - 180px);
+  }
+
+  .enter-vr-btn {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    right: max(14px, env(safe-area-inset-right));
+    padding: 10px 16px;
+  }
+}

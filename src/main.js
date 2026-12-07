@@ -1,0 +1,668 @@
+import { ZONES, ZONE_MAP, HOTSPOTS_BY_ZONE } from './data/zones.js';
+import { registerSmoothLookComponent } from './components/smooth-look.js';
+import {
+  registerHotspotComponents,
+  createHotspotEntity,
+} from './components/hotspot-marker.js';
+import { StereoVRController } from './components/stereo-vr.js';
+
+// Register A-Frame custom components immediately
+registerSmoothLookComponent();
+registerHotspotComponents();
+
+const FADE_DURATION_MS = 450;
+const BASE_FOV = 80;
+const GLIDE_IN_FOV = 64;
+const DOLLY_DISTANCE = 0.48;
+const BASE_RIG_Y = 1.6;
+const ARRIVAL_COOLDOWN_MS = 1500;
+
+const state = {
+  currentZoneId: 'reception',
+  isTransitioning: false,
+  tourEntered: false,
+  inVR: false,
+};
+
+window.__vyomiTourLocked = true;
+
+// DOM References
+const sceneEl = document.getElementById('vyomi-scene');
+const assetsEl = document.getElementById('vyomi-assets');
+const skyEl = document.getElementById('sky');
+const hotspotContainer = document.getElementById('hotspot-container');
+const cameraRigEl = document.getElementById('camera-rig');
+const mouseCursorEl = document.getElementById('mouse-cursor');
+const vrGazeCursorEl = document.getElementById('vr-gaze-cursor');
+const vrFadeSphereEl = document.getElementById('vr-fade-sphere');
+const vrComfortVignetteEl = document.getElementById('vr-comfort-vignette');
+
+const comfortVignetteEl = document.getElementById('comfort-vignette');
+const fadeOverlay = document.getElementById('fade-overlay');
+const welcomeOverlay = document.getElementById('welcome-overlay');
+const loaderBar = document.getElementById('loader-progress-bar');
+const loaderPercent = document.getElementById('loader-percent');
+const loaderStatus = document.getElementById('loader-status');
+const loaderTrack = document.querySelector('.loader-track');
+const enterTourBtn = document.getElementById('enter-tour-btn');
+
+const hudEl = document.getElementById('hud');
+const hudZoneIndex = document.getElementById('hud-zone-index');
+const hudZoneTitle = document.getElementById('hud-zone-title');
+const hudZoneSubtitle = document.getElementById('hud-zone-subtitle');
+const switcherCurrentName = document.getElementById('switcher-current-name');
+const roomPillsContainer = document.getElementById('room-pills');
+const prevZoneBtn = document.getElementById('prev-zone-btn');
+const nextZoneBtn = document.getElementById('next-zone-btn');
+const enterVrBtn = document.getElementById('enter-vr-btn');
+const exitVrBtn = document.getElementById('exit-vr-btn');
+const hudToast = document.getElementById('hud-toast');
+
+let toastTimer = null;
+function showToast(message, durationMs = 3400) {
+  if (!hudToast) return;
+  hudToast.textContent = message;
+  hudToast.classList.add('is-visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    hudToast.classList.remove('is-visible');
+  }, durationMs);
+}
+
+let gazeCooldownTimer = null;
+
+/**
+ * Generates a soft peripheral radial-gradient comfort vignette texture for WebGL/VR.
+ */
+function setupVrComfortVignette() {
+  if (!vrComfortVignetteEl) return;
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  const cx = size / 2;
+  const grad = ctx.createRadialGradient(cx, cx, size * 0.2, cx, cx, size * 0.5);
+  grad.addColorStop(0, 'rgba(11, 11, 12, 0)');
+  grad.addColorStop(0.55, 'rgba(11, 11, 12, 0.25)');
+  grad.addColorStop(0.82, 'rgba(11, 11, 12, 0.78)');
+  grad.addColorStop(1, 'rgba(11, 11, 12, 0.96)');
+
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+
+  const applyTex = () => {
+    const mesh = vrComfortVignetteEl.getObject3D('mesh');
+    if (mesh && mesh.material) {
+      mesh.material.map = tex;
+      mesh.material.needsUpdate = true;
+    }
+  };
+  applyTex();
+  vrComfortVignetteEl.addEventListener('loaded', applyTex);
+  vrComfortVignetteEl.addEventListener('object3dset', applyTex);
+}
+
+/**
+ * Animates the in-scene WebXR fade sphere and peripheral comfort vignette opacity cleanly.
+ */
+function animateVrTransitionVisuals(fromOpacity, toOpacity, durationMs) {
+  return new Promise((resolve) => {
+    const fadeMesh = vrFadeSphereEl?.getObject3D('mesh');
+    const vigMesh = vrComfortVignetteEl?.getObject3D('mesh');
+
+    if (vrFadeSphereEl) vrFadeSphereEl.setAttribute('visible', 'true');
+    if (vrComfortVignetteEl) vrComfortVignetteEl.setAttribute('visible', 'true');
+
+    const startTime = performance.now();
+
+    function step(now) {
+      const elapsed = now - startTime;
+      const t = Math.min(elapsed / durationMs, 1);
+      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const current = fromOpacity + (toOpacity - fromOpacity) * eased;
+
+      if (fadeMesh && fadeMesh.material) {
+        fadeMesh.material.opacity = current;
+      } else if (vrFadeSphereEl) {
+        vrFadeSphereEl.setAttribute('material', 'opacity', current);
+      }
+
+      // Vignette peaks gently ahead of the black fade for comfort
+      const vigOpacity = Math.min(0.95, current * 1.15);
+      if (vigMesh && vigMesh.material) {
+        vigMesh.material.opacity = vigOpacity;
+      } else if (vrComfortVignetteEl) {
+        vrComfortVignetteEl.setAttribute('material', 'opacity', vigOpacity);
+      }
+
+      if (t < 1) {
+        requestAnimationFrame(step);
+      } else {
+        if (toOpacity <= 0.001) {
+          if (vrFadeSphereEl) vrFadeSphereEl.setAttribute('visible', 'false');
+          if (vrComfortVignetteEl) vrComfortVignetteEl.setAttribute('visible', 'false');
+        }
+        resolve();
+      }
+    }
+
+    requestAnimationFrame(step);
+  });
+}
+
+function setGazeRaycasterEnabled(enabled) {
+  if (!vrGazeCursorEl) return;
+  vrGazeCursorEl.setAttribute('raycaster', 'enabled', Boolean(enabled));
+  if (!enabled) {
+    vrGazeCursorEl.emit('vyomi-gaze-reset');
+  }
+}
+
+function scheduleGazeCooldownUnlock() {
+  clearTimeout(gazeCooldownTimer);
+  setGazeRaycasterEnabled(false);
+  gazeCooldownTimer = setTimeout(() => {
+    if (state.inVR && !state.isTransitioning) {
+      setGazeRaycasterEnabled(true);
+    }
+  }, ARRIVAL_COOLDOWN_MS);
+}
+
+function waitMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function nextAnimationFrames(count = 2) {
+  return new Promise((resolve) => {
+    let remaining = count;
+    const tick = () => {
+      remaining -= 1;
+      if (remaining <= 0) resolve();
+      else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+/**
+ * Builds the 3D hotspots for the active room at eye-level (1.6m).
+ */
+function renderHotspotsForZone(zoneId) {
+  if (!hotspotContainer) return;
+  while (hotspotContainer.firstChild) {
+    hotspotContainer.removeChild(hotspotContainer.firstChild);
+  }
+
+  const definitions = HOTSPOTS_BY_ZONE[zoneId] || [];
+  for (const def of definitions) {
+    const hotspotEl = createHotspotEntity(def);
+    hotspotContainer.appendChild(hotspotEl);
+  }
+}
+
+/**
+ * Updates HUD labels and active bottom room-switcher pills.
+ */
+function updateHudForZone(zoneId) {
+  const index = ZONES.findIndex((z) => z.id === zoneId);
+  const zone = ZONE_MAP[zoneId];
+  if (!zone || index === -1) return;
+
+  const formattedIndex = String(index + 1).padStart(2, '0');
+  const formattedTotal = String(ZONES.length).padStart(2, '0');
+
+  hudZoneIndex.textContent = `${formattedIndex} / ${formattedTotal}`;
+  hudZoneTitle.textContent = zone.name;
+  hudZoneSubtitle.textContent = zone.subtitle;
+  switcherCurrentName.textContent = zone.name;
+
+  const pills = roomPillsContainer.querySelectorAll('.room-pill');
+  pills.forEach((pill) => {
+    const isActive = pill.dataset.zone === zoneId;
+    pill.classList.toggle('is-active', isActive);
+    pill.setAttribute('aria-current', isActive ? 'page' : 'false');
+    if (isActive) {
+      pill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  });
+}
+
+/**
+ * Applies maximum native sharpness to the sky equirectangular texture
+ * (no mipmap downsampling blur, LinearFilter + max anisotropy + sRGB).
+ */
+function sharpenSkyTexture() {
+  if (!skyEl || !sceneEl || !sceneEl.renderer) return;
+  const mesh = skyEl.getObject3D('mesh');
+  const map = mesh?.material?.map;
+  if (!map) return;
+
+  const maxAniso = sceneEl.renderer.capabilities?.getMaxAnisotropy?.() || 16;
+  map.generateMipmaps = false;
+  map.minFilter = THREE.LinearFilter;
+  map.magFilter = THREE.LinearFilter;
+  map.anisotropy = maxAniso;
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.needsUpdate = true;
+}
+
+/**
+ * Decodes a single panorama image off the main thread before swapping textures.
+ */
+async function decodePanorama(zoneId) {
+  const img = document.getElementById(`tex-${zoneId}`);
+  if (img && typeof img.decode === 'function') {
+    try {
+      await img.decode();
+    } catch {
+      // Image remains usable from browser cache
+    }
+  }
+}
+
+/**
+ * Runs a 60fps walkable camera dolly + FOV zoom glide without DOM/setAttribute churn.
+ */
+function animateCameraGlide({
+  fromFov,
+  toFov,
+  fromOffsetX,
+  fromOffsetZ,
+  toOffsetX,
+  toOffsetZ,
+  durationMs,
+  easing = 'inOut',
+}) {
+  return new Promise((resolve) => {
+    const cam = sceneEl?.camera;
+    const rigObj = cameraRigEl?.object3D;
+    const isXRPresenting = Boolean(sceneEl?.renderer?.xr?.isPresenting);
+
+    if (!rigObj) {
+      resolve();
+      return;
+    }
+
+    const startTime = performance.now();
+
+    function step(now) {
+      const t = Math.min((now - startTime) / durationMs, 1);
+      const eased =
+        easing === 'out'
+          ? 1 - Math.pow(1 - t, 3)
+          : t < 0.5
+          ? 2 * t * t
+          : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+      rigObj.position.set(
+        fromOffsetX + (toOffsetX - fromOffsetX) * eased,
+        BASE_RIG_Y,
+        fromOffsetZ + (toOffsetZ - fromOffsetZ) * eased
+      );
+
+      if (cam && !isXRPresenting) {
+        cam.fov = fromFov + (toFov - fromFov) * eased;
+        cam.updateProjectionMatrix();
+      }
+
+      if (t < 1) {
+        requestAnimationFrame(step);
+      } else {
+        resolve();
+      }
+    }
+
+    requestAnimationFrame(step);
+  });
+}
+
+/**
+ * Comfort-first 450ms walkable glide + crossfade room transition:
+ * - Fades in subtle dark peripheral comfort vignette + crossfade
+ * - Smoothly glides FOV 80 -> 64 and dollies gently forward toward the step ring
+ * - Swaps 360° <a-sky>, resets FOV cleanly to 80, fades out vignette, and triggers 1.5s gaze cooldown
+ */
+async function navigateToZone(targetZoneId, options = {}) {
+  if (
+    state.isTransitioning ||
+    !ZONE_MAP[targetZoneId] ||
+    targetZoneId === state.currentZoneId
+  ) {
+    return;
+  }
+
+  state.isTransitioning = true;
+  clearTimeout(gazeCooldownTimer);
+  setGazeRaycasterEnabled(false);
+
+  const smoothLook = cameraRigEl?.components?.['vyomi-smooth-look'];
+  const glideAngleRad =
+    typeof options.angleDeg === 'number'
+      ? THREE.MathUtils.degToRad(options.angleDeg)
+      : smoothLook
+      ? smoothLook.currentYaw
+      : 0;
+
+  const dirX = -Math.sin(glideAngleRad);
+  const dirZ = -Math.cos(glideAngleRad);
+
+  // 1. Comfort vignette + crossfade + subtle forward FOV glide (80 -> 64) over 450ms
+  if (comfortVignetteEl) comfortVignetteEl.classList.add('is-active');
+  fadeOverlay.classList.add('is-active');
+
+  const vrFadeOut = state.inVR
+    ? animateVrTransitionVisuals(0, 1, FADE_DURATION_MS)
+    : Promise.resolve();
+
+  const glideOut = animateCameraGlide({
+    fromFov: BASE_FOV,
+    toFov: GLIDE_IN_FOV,
+    fromOffsetX: 0,
+    fromOffsetZ: 0,
+    toOffsetX: dirX * DOLLY_DISTANCE,
+    toOffsetZ: dirZ * DOLLY_DISTANCE,
+    durationMs: FADE_DURATION_MS,
+    easing: 'inOut',
+  });
+
+  await Promise.all([waitMs(FADE_DURATION_MS), vrFadeOut, glideOut, decodePanorama(targetZoneId)]);
+
+  // 2. Swap 360° sky texture, floor step rings, reset FOV cleanly to 80, and center rig
+  state.currentZoneId = targetZoneId;
+  skyEl.setAttribute('src', `#tex-${targetZoneId}`);
+  sharpenSkyTexture();
+  renderHotspotsForZone(targetZoneId);
+  updateHudForZone(targetZoneId);
+
+  if (cameraRigEl?.object3D) {
+    cameraRigEl.object3D.position.set(0, BASE_RIG_Y, 0);
+  }
+
+  if (smoothLook && !sceneEl?.renderer?.xr?.isPresenting) {
+    smoothLook.setOrientation(ZONE_MAP[targetZoneId].initialYaw || 0, 0);
+  }
+
+  const cam = sceneEl?.camera;
+  const isXRPresenting = Boolean(sceneEl?.renderer?.xr?.isPresenting);
+  if (cam && !isXRPresenting) {
+    cam.fov = BASE_FOV;
+    cam.updateProjectionMatrix();
+  }
+
+  // Wait 2 animation frames so WebGL binds the new texture cleanly before revealing
+  await nextAnimationFrames(2);
+
+  // 3. Fade out comfort vignette + crossfade over 450ms
+  fadeOverlay.classList.remove('is-active');
+  if (comfortVignetteEl) comfortVignetteEl.classList.remove('is-active');
+
+  const vrFadeIn = state.inVR
+    ? animateVrTransitionVisuals(1, 0, FADE_DURATION_MS)
+    : waitMs(FADE_DURATION_MS);
+
+  await Promise.all([waitMs(FADE_DURATION_MS), vrFadeIn]);
+
+  state.isTransitioning = false;
+
+  // 4. 1.5-second arrival cooldown before re-enabling VR gaze fusing
+  if (state.inVR) {
+    scheduleGazeCooldownUnlock();
+  }
+}
+
+window.__vyomiNavigateToZone = navigateToZone;
+
+function stepZone(delta) {
+  const idx = ZONES.findIndex((z) => z.id === state.currentZoneId);
+  const nextIdx = (idx + delta + ZONES.length) % ZONES.length;
+  navigateToZone(ZONES[nextIdx].id);
+}
+
+/**
+ * Builds the bottom glassmorphic room-switcher pills.
+ */
+function buildRoomSwitcherPills() {
+  const fragment = document.createDocumentFragment();
+  for (const zone of ZONES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'room-pill';
+    btn.dataset.zone = zone.id;
+    btn.textContent = zone.shortName;
+    btn.addEventListener('click', () => {
+      btn.blur();
+      navigateToZone(zone.id);
+    });
+    fragment.appendChild(btn);
+  }
+  roomPillsContainer.appendChild(fragment);
+}
+
+/**
+ * Tracks preloading progress of all 7 high-res textures in <a-assets>.
+ */
+function setupAssetPreloader() {
+  const images = Array.from(assetsEl.querySelectorAll('img[id^="tex-"]'));
+  const total = images.length || ZONES.length;
+  let loadedCount = 0;
+
+  const updateProgress = () => {
+    const pct = Math.round((loadedCount / total) * 100);
+    loaderBar.style.width = `${pct}%`;
+    loaderPercent.textContent = `${pct}%`;
+    loaderTrack.setAttribute('aria-valuenow', String(pct));
+
+    if (loadedCount < total) {
+      loaderStatus.textContent = `LOADING 360° ENVIRONMENTS · ${loadedCount} / ${total}`;
+    } else {
+      loaderStatus.textContent = 'ALL 7 ENVIRONMENTS READY';
+      enterTourBtn.disabled = false;
+    }
+  };
+
+  const markLoaded = () => {
+    loadedCount = Math.min(total, loadedCount + 1);
+    updateProgress();
+  };
+
+  images.forEach((img) => {
+    if (img.complete && img.naturalWidth > 0) {
+      markLoaded();
+    } else {
+      img.addEventListener('load', markLoaded, { once: true });
+      img.addEventListener('error', markLoaded, { once: true });
+    }
+  });
+
+  // Ensure scene + assets loaded event also enables the button cleanly
+  const finalizeReady = () => {
+    loadedCount = total;
+    updateProgress();
+  };
+
+  if (assetsEl.hasLoaded) {
+    finalizeReady();
+  } else {
+    assetsEl.addEventListener('loaded', finalizeReady, { once: true });
+  }
+}
+
+/**
+ * Requests iOS Safari gyroscope permission (must be called directly inside user click)
+ * and enters the interactive 360° Reception scene.
+ */
+async function handleEnterTour() {
+  if (state.tourEntered) return;
+
+  if (
+    typeof DeviceOrientationEvent !== 'undefined' &&
+    typeof DeviceOrientationEvent.requestPermission === 'function'
+  ) {
+    try {
+      const result = await DeviceOrientationEvent.requestPermission();
+      if (result === 'granted') {
+        sceneEl.emit('deviceorientationpermissiongranted');
+      }
+    } catch {
+      // Permission declined or unsupported; drag & arrow controls still remain fully functional
+    }
+  }
+
+  state.tourEntered = true;
+  window.__vyomiTourLocked = false;
+  document.body.classList.remove('is-locked');
+  hudEl.setAttribute('aria-hidden', 'false');
+  welcomeOverlay.classList.add('is-hidden');
+  enterTourBtn.blur();
+  sharpenSkyTexture();
+}
+
+/**
+ * Handles WebXR + Stereo Split-Screen VR Box entry & exit, toggling HUD and gaze/mouse cursors.
+ */
+function setupVRModeHandlers() {
+  const setVRState = (enteringVR, isStereoFallback = false) => {
+    state.inVR = enteringVR;
+    clearTimeout(gazeCooldownTimer);
+    document.body.classList.toggle('in-vr', enteringVR);
+    document.body.classList.toggle('in-stereo-vr', enteringVR && isStereoFallback);
+    hudEl.setAttribute('aria-hidden', enteringVR ? 'true' : 'false');
+
+    if (isStereoFallback) {
+      if (enteringVR) {
+        sceneEl.addState('vr-mode');
+      } else {
+        sceneEl.removeState('vr-mode');
+      }
+    }
+
+    if (mouseCursorEl) {
+      mouseCursorEl.setAttribute('raycaster', 'enabled', !enteringVR);
+    }
+
+    if (vrGazeCursorEl) {
+      vrGazeCursorEl.setAttribute('visible', enteringVR);
+      if (enteringVR) {
+        // Brief 1.5s cooldown on entering VR so user doesn't misfire while putting phone in headset
+        scheduleGazeCooldownUnlock();
+      } else {
+        setGazeRaycasterEnabled(false);
+      }
+    }
+  };
+
+  const stereoVR = new StereoVRController(sceneEl, {
+    onEnter: () => setVRState(true, true),
+    onExit: () => setVRState(false, false),
+  });
+
+  sceneEl.addEventListener('enter-vr', () => {
+    if (!stereoVR.active) setVRState(true, false);
+  });
+  sceneEl.addEventListener('exit-vr', () => {
+    if (!stereoVR.active) setVRState(false, false);
+  });
+
+  if (exitVrBtn) {
+    exitVrBtn.addEventListener('click', () => {
+      exitVrBtn.blur();
+      if (stereoVR.active) {
+        stereoVR.exit();
+      } else if (sceneEl.is('vr-mode')) {
+        sceneEl.exitVR();
+      }
+    });
+  }
+
+  enterVrBtn.addEventListener('click', async () => {
+    enterVrBtn.blur();
+
+    if (
+      typeof DeviceOrientationEvent !== 'undefined' &&
+      typeof DeviceOrientationEvent.requestPermission === 'function'
+    ) {
+      try {
+        const perm = await DeviceOrientationEvent.requestPermission();
+        if (perm === 'granted') {
+          sceneEl.emit('deviceorientationpermissiongranted');
+        }
+      } catch {
+        // Proceed cleanly
+      }
+    }
+
+    const canNativeWebXR =
+      sceneEl.hasWebXR &&
+      typeof sceneEl.checkHeadsetConnected === 'function' &&
+      (sceneEl.checkHeadsetConnected() || AFRAME.utils.device.isMobile());
+
+    if (canNativeWebXR) {
+      try {
+        await sceneEl.enterVR();
+        return;
+      } catch {
+        // Fall through cleanly to Stereo Split-Screen VR mode (e.g., iOS Safari VR Box)
+      }
+    }
+
+    stereoVR.enter();
+  });
+}
+
+// Initialize App
+function init() {
+  if (cameraRigEl && !cameraRigEl.hasAttribute('vyomi-smooth-look')) {
+    cameraRigEl.setAttribute('vyomi-smooth-look', 'pitchRig: #pitch-rig');
+  }
+  if (vrGazeCursorEl && !vrGazeCursorEl.hasAttribute('vyomi-gaze-ring')) {
+    vrGazeCursorEl.setAttribute(
+      'vyomi-gaze-ring',
+      'duration: 1500; ring: #vr-gaze-progress; track: #vr-gaze-track; dot: #vr-gaze-dot'
+    );
+  }
+
+  setupVrComfortVignette();
+
+  buildRoomSwitcherPills();
+  renderHotspotsForZone('reception');
+  updateHudForZone('reception');
+  setupAssetPreloader();
+  setupVRModeHandlers();
+
+  // Ensure crisp full-resolution DPR & sky texture sharpness as soon as renderer starts
+  const applyQualitySettings = () => {
+    if (sceneEl.renderer) {
+      sceneEl.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+      sceneEl.resize();
+    }
+    sharpenSkyTexture();
+  };
+
+  if (sceneEl.hasLoaded) {
+    applyQualitySettings();
+  } else {
+    sceneEl.addEventListener('renderstart', applyQualitySettings, { once: true });
+  }
+  skyEl.addEventListener('materialtextureloaded', sharpenSkyTexture);
+
+  enterTourBtn.addEventListener('click', handleEnterTour);
+  prevZoneBtn.addEventListener('click', () => {
+    prevZoneBtn.blur();
+    stepZone(-1);
+  });
+  nextZoneBtn.addEventListener('click', () => {
+    nextZoneBtn.blur();
+    stepZone(1);
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}

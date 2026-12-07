@@ -1,0 +1,75 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { defineConfig } from 'vite';
+
+const ZONES = [
+  'reception',
+  'cardio',
+  'strength',
+  'hyrox',
+  'pilates',
+  'zumba',
+  'wellness',
+];
+
+const SUPPORTED_EXTS = ['.png', '.jpg', '.jpeg', '.webp'];
+
+function resolvePanoramaAssets(publicDir) {
+  const panoDir = path.join(publicDir, 'assets', 'panoramas');
+  const resolved = {};
+
+  for (const zone of ZONES) {
+    let foundFile = `${zone}.png`;
+    for (const ext of SUPPORTED_EXTS) {
+      const candidate = path.join(panoDir, `${zone}${ext}`);
+      if (fs.existsSync(candidate)) {
+        foundFile = `${zone}${ext}`;
+        break;
+      }
+    }
+    resolved[zone] = `/assets/panoramas/${foundFile}`;
+  }
+
+  return resolved;
+}
+
+function vyomiPanoramasPlugin() {
+  let publicDir = path.resolve('public');
+
+  return {
+    name: 'vyomi-panoramas-auto-detect',
+    configResolved(config) {
+      publicDir = config.publicDir;
+    },
+    resolveId(id) {
+      if (id === 'virtual:panoramas') {
+        return '\0virtual:panoramas';
+      }
+    },
+    load(id) {
+      if (id === '\0virtual:panoramas') {
+        const assets = resolvePanoramaAssets(publicDir);
+        return `export const PANORAMA_ASSETS = ${JSON.stringify(assets)};`;
+      }
+    },
+    transformIndexHtml(html) {
+      const assets = resolvePanoramaAssets(publicDir);
+      const assetTags = Object.entries(assets)
+        .map(
+          ([zone, src]) =>
+            `      <img id="tex-${zone}" src="${src}" crossorigin="anonymous" decoding="async" />`
+        )
+        .join('\n');
+
+      return html.replace('<!-- VYOMI_PANORAMA_ASSETS -->', assetTags);
+    },
+  };
+}
+
+export default defineConfig({
+  plugins: [vyomiPanoramasPlugin()],
+  build: {
+    outDir: 'dist',
+    assetsInlineLimit: 0,
+  },
+});

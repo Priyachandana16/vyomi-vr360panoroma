@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0B0B0C" />
+    <title>VYOMI Fitness Club — 360° Virtual Tour</title>
+
+    <!-- Inline minimal gold crest favicon to prevent 404 console errors -->
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B0B0C'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23D4AF37' stroke-width='2.5'/%3E%3Cpath d='M21 22 L32 45 L43 22' fill='none' stroke='%23FAF7F2' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+
+    <!-- Luxury Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Latest A-Frame CDN (1.8.0) -->
+    <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+    <link rel="stylesheet" href="/src/styles/main.css" />
+  </head>
+  <body class="is-locked">
+    <!-- Comfort Vignette & 450ms Crossfade Overlays -->
+    <div id="comfort-vignette" aria-hidden="true"></div>
+    <div id="fade-overlay" aria-hidden="true"></div>
+
+    <!-- Landing & Preloader Overlay -->
+    <div id="welcome-overlay" role="dialog" aria-modal="true" aria-label="VYOMI Fitness Club Virtual Tour">
+      <div class="welcome-backdrop"></div>
+      <div class="welcome-card">
+        <div class="brand-monogram" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="44" height="44">
+            <circle cx="24" cy="24" r="21" fill="none" stroke="#D4AF37" stroke-width="1.2" stroke-opacity="0.7" />
+            <path d="M15 17 L24 34 L33 17" fill="none" stroke="#FAF7F2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+
+        <p class="welcome-eyebrow">15,000 SQ. FT. PRIVATE SANCTUARY</p>
+        <h1 class="welcome-title">VYOMI FITNESS CLUB</h1>
+        <p class="welcome-subtitle">360° VIRTUAL TOUR</p>
+
+        <div class="welcome-divider" aria-hidden="true"></div>
+
+        <!-- Luxury Asset Preloader -->
+        <div id="loader-container" class="loader-container">
+          <div class="loader-meta">
+            <span id="loader-status">PREPARING 360° PANORAMAS</span>
+            <span id="loader-percent">0%</span>
+          </div>
+          <div class="loader-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="loader-progress-bar" class="loader-bar"></div>
+          </div>
+        </div>
+
+        <button id="enter-tour-btn" class="enter-tour-btn" type="button" disabled>
+          <span>ENTER TOUR</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5 12H19M19 12L13 6M19 12L13 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+
+        <p class="welcome-hint">
+          Drag or use arrow keys to explore · Tap hotspots or Enter VR for headset mode
+        </p>
+      </div>
+    </div>
+
+    <!-- Non-VR Floating Glassmorphic HUD -->
+    <div id="hud" class="hud" aria-hidden="true">
+      <!-- Top Left Brand & Active Zone Readout -->
+      <header class="hud-top">
+        <div class="hud-brand-pill">
+          <span class="hud-brand-name">VYOMI</span>
+          <span class="hud-brand-sep" aria-hidden="true"></span>
+          <span id="hud-zone-index" class="hud-zone-index">01 / 07</span>
+          <span id="hud-zone-title" class="hud-zone-title">Reception</span>
+        </div>
+        <div id="hud-zone-subtitle" class="hud-zone-subtitle">
+          Grand Arrival Lounge · 15,000 sq. ft.
+        </div>
+      </header>
+
+      <!-- Side Zone-Switching Arrows -->
+      <button
+        id="prev-zone-btn"
+        class="side-nav-btn side-nav-prev"
+        type="button"
+        aria-label="Previous zone"
+        title="Previous zone"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M15 18L9 12L15 6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+
+      <button
+        id="next-zone-btn"
+        class="side-nav-btn side-nav-next"
+        type="button"
+        aria-label="Next zone"
+        title="Next zone"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M9 18L15 12L9 6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+
+      <!-- Bottom Room-Switcher Bar -->
+      <nav id="room-switcher" class="room-switcher" aria-label="Club Zones">
+        <div class="room-switcher-current">
+          <span class="room-switcher-dot" aria-hidden="true"></span>
+          <span id="switcher-current-name">Reception</span>
+        </div>
+        <div id="room-pills" class="room-pills"></div>
+      </nav>
+
+      <!-- Bottom-Right Enter VR Button -->
+      <button id="enter-vr-btn" class="enter-vr-btn" type="button" aria-label="Enter VR Mode">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M3 8C3 6.89543 3.89543 6 5 6H19C20.1046 6 21 6.89543 21 8V16C21 17.1046 20.1046 18 19 18H15.2361C14.4785 18 13.786 17.572 13.4472 16.8944L12.8944 15.7889C12.525 15.05 11.475 15.05 11.1056 15.7889L10.5528 16.8944C10.214 17.572 9.52149 18 8.76393 18H5C3.89543 18 3 17.1046 3 16V8Z"
+            stroke="currentColor"
+            stroke-width="1.6"
+          />
+          <circle cx="8" cy="12" r="2" stroke="currentColor" stroke-width="1.5" />
+          <circle cx="16" cy="12" r="2" stroke="currentColor" stroke-width="1.5" />
+        </svg>
+        <span>ENTER VR</span>
+      </button>
+
+      <!-- Non-intrusive status toast (e.g., VR fallback notice) -->
+      <div id="hud-toast" class="hud-toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <!-- Exit Stereo VR Pill (visible only in Stereo Split-Screen fallback mode) -->
+    <button id="exit-vr-btn" class="exit-vr-btn" type="button" aria-label="Exit VR Mode">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      </svg>
+      <span>EXIT VR</span>
+    </button>
+
+    <!-- A-Frame 360° VR Scene -->
+    <a-scene
+      id="vyomi-scene"
+      vr-mode-ui="enabled: false"
+      xr-mode-ui="enabled: false"
+      loading-screen="enabled: false"
+      device-orientation-permission-ui="enabled: false"
+      renderer="antialias: true; colorManagement: true; anisotropy: 16; foveationLevel: 0; powerPreference: high-performance"
+    >
+      <a-assets id="vyomi-assets" timeout="30000">
+        <!-- VYOMI_PANORAMA_ASSETS -->
+      </a-assets>
+
+      <!-- 360° Equirectangular Sky -->
+      <a-sky
+        id="sky"
+        src="#tex-reception"
+        radius="60"
+        segments-width="96"
+        segments-height="48"
+        rotation="0 -90 0"
+      ></a-sky>
+
+      <!-- Dynamic 3D Eye-Level Hotspot Layer -->
+      <a-entity id="hotspot-container"></a-entity>
+
+      <!-- Desktop / Mobile Pointer Mouse Raycaster (Active outside VR) -->
+      <a-entity
+        id="mouse-cursor"
+        cursor="rayOrigin: mouse; fuse: false"
+        raycaster="objects: .clickable; far: 30; enabled: true"
+      ></a-entity>
+
+      <!-- Camera Rig: Eye-level pivot (0 1.6 0) + Smooth Yaw/Pitch + Native WebXR & Gyro -->
+      <a-entity id="camera-rig" position="0 1.6 0">
+        <a-entity id="pitch-rig" position="0 0 0">
+          <a-camera
+            id="main-camera"
+            position="0 0 0"
+            fov="80"
+            look-controls="mouseEnabled: false; touchEnabled: false; magicWindowTrackingEnabled: true; pointerLockEnabled: false"
+            wasd-controls="enabled: false"
+          >
+            <!-- Stereo VR Peripheral Comfort Vignette (reduces optical-flow motion sickness) -->
+            <a-plane
+              id="vr-comfort-vignette"
+              position="0 0 -0.52"
+              width="2.2"
+              height="2.2"
+              visible="false"
+              material="shader: flat; transparent: true; opacity: 0; depthTest: false; depthWrite: false"
+            ></a-plane>
+
+            <!-- Stereo VR Fade Sphere (keeps VR transitions silky smooth without jarring cuts) -->
+            <a-sphere
+              id="vr-fade-sphere"
+              radius="0.45"
+              visible="false"
+              material="shader: flat; color: #0B0B0C; opacity: 0; transparent: true; side: back; depthTest: false; depthWrite: false"
+            ></a-sphere>
+
+            <!-- Hands-Free VR Headset Gaze Reticle (Active in VR mode, 1500ms fuse) -->
+            <a-entity
+              id="vr-gaze-cursor"
+              position="0 0 -1.5"
+              visible="false"
+              cursor="fuse: true; fuseTimeout: 1500"
+              raycaster="objects: .clickable; far: 30; enabled: false"
+            >
+              <!-- Idle State: Tiny subtle white dot (35% opacity) -->
+              <a-circle
+                id="vr-gaze-dot"
+                radius="0.0075"
+                segments="24"
+                material="shader: flat; color: #FAF7F2; opacity: 0.35; transparent: true; depthTest: false"
+              ></a-circle>
+
+              <!-- Subtle Dark Backing Ring (visible when fusing) -->
+              <a-ring
+                id="vr-gaze-track"
+                visible="false"
+                radius-inner="0.019"
+                radius-outer="0.026"
+                segments-theta="48"
+                material="shader: flat; color: #0B0B0C; opacity: 0.55; transparent: true; depthTest: false"
+              ></a-ring>
+
+              <!-- Locking State: Glowing Brushed-Gold #D4AF37 360° Progress Ring -->
+              <a-ring
+                id="vr-gaze-progress"
+                visible="false"
+                radius-inner="0.0185"
+                radius-outer="0.0265"
+                segments-theta="64"
+                theta-start="90"
+                theta-length="0.001"
+                position="0 0 0.002"
+                material="shader: flat; color: #D4AF37; opacity: 0.98; transparent: true; depthTest: false"
+              ></a-ring>
+            </a-entity>
+          </a-camera>
+        </a-entity>
+      </a-entity>
+    </a-scene>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
