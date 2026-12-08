@@ -141,13 +141,65 @@
       <div id="hud-toast" class="hud-toast" role="status" aria-live="polite"></div>
     </div>
 
-    <!-- Exit Stereo VR Pill (visible only in Stereo Split-Screen fallback mode) -->
-    <button id="exit-vr-btn" class="exit-vr-btn" type="button" aria-label="Exit VR Mode">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-      </svg>
-      <span>EXIT VR</span>
-    </button>
+    <!-- YouTube VR / Google Cardboard Stereo Overlay (visible in Stereo VR mode) -->
+    <div id="vr-overlay" class="vr-overlay" aria-hidden="true">
+      <div class="vr-center-divider" aria-hidden="true"></div>
+
+      <!-- Top-Left Minimalist Exit VR Icon Button -->
+      <button id="exit-vr-btn" class="vr-icon-btn vr-exit-btn" type="button" aria-label="Exit VR Mode" title="Exit VR">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </button>
+
+      <!-- Top-Right Minimalist Headset Calibration Icon Button -->
+      <button
+        id="vr-calibrate-btn"
+        class="vr-icon-btn vr-calibrate-btn"
+        type="button"
+        aria-label="Headset Calibration"
+        aria-expanded="false"
+        title="Headset Calibration"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" />
+          <path
+            d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .69.4 1.31 1.02 1.6.28.13.59.2.9.2H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+
+      <!-- Sleek Headset Calibration Popover -->
+      <div id="vr-calibration-panel" class="vr-calibration-panel" role="dialog" aria-label="VR Headset Calibration" hidden>
+        <div class="vr-cal-header">
+          <span>HEADSET OPTICS</span>
+          <button id="vr-cal-reset" class="vr-cal-reset" type="button">Reset</button>
+        </div>
+
+        <div class="vr-cal-group">
+          <span class="vr-cal-label">Lens Profile</span>
+          <div class="vr-cal-presets" role="group" aria-label="Lens Distortion Profile">
+            <button type="button" class="vr-cal-preset is-active" data-preset="cardboard">Cardboard</button>
+            <button type="button" class="vr-cal-preset" data-preset="vrbox">VR Box</button>
+            <button type="button" class="vr-cal-preset" data-preset="flat">Flat</button>
+          </div>
+        </div>
+
+        <label class="vr-cal-slider-row">
+          <span class="vr-cal-label">Eye Separation (IPD) <strong id="vr-ipd-value">64 mm</strong></span>
+          <input id="vr-ipd-slider" type="range" min="54" max="72" step="1" value="64" />
+        </label>
+
+        <label class="vr-cal-slider-row">
+          <span class="vr-cal-label">Optical FOV <strong id="vr-fov-value">106°</strong></span>
+          <input id="vr-fov-slider" type="range" min="96" max="112" step="1" value="106" />
+        </label>
+      </div>
+    </div>
 
     <!-- A-Frame 360° VR Scene -->
     <a-scene
@@ -188,7 +240,7 @@
           <a-camera
             id="main-camera"
             position="0 0 0"
-            fov="80"
+            fov="98"
             look-controls="mouseEnabled: false; touchEnabled: false; magicWindowTrackingEnabled: true; pointerLockEnabled: false"
             wasd-controls="enabled: false"
           >
@@ -210,43 +262,43 @@
               material="shader: flat; color: #0B0B0C; opacity: 0; transparent: true; side: back; depthTest: false; depthWrite: false"
             ></a-sphere>
 
-            <!-- Hands-Free VR Headset Gaze Reticle (Active in VR mode, 1500ms fuse) -->
+            <!-- Hands-Free VR Headset Gaze Reticle (at 10m stereo focus so both eyes converge cleanly on one dot) -->
             <a-entity
               id="vr-gaze-cursor"
-              position="0 0 -1.5"
+              position="0 0 -10"
               visible="false"
               cursor="fuse: true; fuseTimeout: 1500"
               raycaster="objects: .clickable; far: 30; enabled: false"
             >
-              <!-- Idle State: Tiny subtle white dot (35% opacity) -->
+              <!-- Idle State: Subtle small white center dot (45% opacity) -->
               <a-circle
                 id="vr-gaze-dot"
-                radius="0.0075"
+                radius="0.05"
                 segments="24"
-                material="shader: flat; color: #FAF7F2; opacity: 0.35; transparent: true; depthTest: false"
+                material="shader: flat; color: #FAF7F2; opacity: 0.45; transparent: true; depthTest: false; depthWrite: false"
               ></a-circle>
 
               <!-- Subtle Dark Backing Ring (visible when fusing) -->
               <a-ring
                 id="vr-gaze-track"
                 visible="false"
-                radius-inner="0.019"
-                radius-outer="0.026"
+                radius-inner="0.125"
+                radius-outer="0.175"
                 segments-theta="48"
-                material="shader: flat; color: #0B0B0C; opacity: 0.55; transparent: true; depthTest: false"
+                material="shader: flat; color: #0B0B0C; opacity: 0.62; transparent: true; depthTest: false; depthWrite: false"
               ></a-ring>
 
               <!-- Locking State: Glowing Brushed-Gold #D4AF37 360° Progress Ring -->
               <a-ring
                 id="vr-gaze-progress"
                 visible="false"
-                radius-inner="0.0185"
-                radius-outer="0.0265"
+                radius-inner="0.12"
+                radius-outer="0.18"
                 segments-theta="64"
                 theta-start="90"
                 theta-length="0.001"
-                position="0 0 0.002"
-                material="shader: flat; color: #D4AF37; opacity: 0.98; transparent: true; depthTest: false"
+                position="0 0 0.01"
+                material="shader: flat; color: #D4AF37; opacity: 0.98; transparent: true; depthTest: false; depthWrite: false"
               ></a-ring>
             </a-entity>
           </a-camera>

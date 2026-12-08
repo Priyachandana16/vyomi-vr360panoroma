@@ -10,10 +10,13 @@ import { StereoVRController } from './components/stereo-vr.js';
 registerSmoothLookComponent();
 registerHotspotComponents();
 
-const FADE_DURATION_MS = 450;
-const BASE_FOV = 80;
-const GLIDE_IN_FOV = 64;
-const DOLLY_DISTANCE = 0.48;
+const GLIDE_OUT_DURATION_MS = 550;
+const REVEAL_DURATION_MS = 450;
+const BASE_FOV = 98;
+const GLIDE_IN_FOV = 62;
+const REVEAL_START_FOV = 76;
+const VR_OPTICAL_FOV = 106;
+const DOLLY_DISTANCE = 1.15;
 const BASE_RIG_Y = 1.6;
 const ARRIVAL_COOLDOWN_MS = 1500;
 
@@ -56,6 +59,14 @@ const prevZoneBtn = document.getElementById('prev-zone-btn');
 const nextZoneBtn = document.getElementById('next-zone-btn');
 const enterVrBtn = document.getElementById('enter-vr-btn');
 const exitVrBtn = document.getElementById('exit-vr-btn');
+const vrOverlayEl = document.getElementById('vr-overlay');
+const vrCalibrateBtn = document.getElementById('vr-calibrate-btn');
+const vrCalibrationPanel = document.getElementById('vr-calibration-panel');
+const vrCalResetBtn = document.getElementById('vr-cal-reset');
+const vrIpdSlider = document.getElementById('vr-ipd-slider');
+const vrIpdValue = document.getElementById('vr-ipd-value');
+const vrFovSlider = document.getElementById('vr-fov-slider');
+const vrFovValue = document.getElementById('vr-fov-value');
 const hudToast = document.getElementById('hud-toast');
 
 let toastTimer = null;
@@ -267,6 +278,8 @@ async function decodePanorama(zoneId) {
 
 /**
  * Runs a 60fps walkable camera dolly + FOV zoom glide without DOM/setAttribute churn.
+ * In native WebXR (where headset optics lock FOV), applies a smooth sky-sphere
+ * approach/scale so walls ahead visibly expand as you walk toward them.
  */
 function animateCameraGlide({
   fromFov,
@@ -275,12 +288,19 @@ function animateCameraGlide({
   fromOffsetZ,
   toOffsetX,
   toOffsetZ,
+  fromSkyScale = 1,
+  toSkyScale = 1,
+  fromSkyOffsetX = 0,
+  fromSkyOffsetZ = 0,
+  toSkyOffsetX = 0,
+  toSkyOffsetZ = 0,
   durationMs,
   easing = 'inOut',
 }) {
   return new Promise((resolve) => {
     const cam = sceneEl?.camera;
     const rigObj = cameraRigEl?.object3D;
+    const skyObj = skyEl?.object3D;
     const isXRPresenting = Boolean(sceneEl?.renderer?.xr?.isPresenting);
 
     if (!rigObj) {
@@ -295,6 +315,8 @@ function animateCameraGlide({
       const eased =
         easing === 'out'
           ? 1 - Math.pow(1 - t, 3)
+          : easing === 'in'
+          ? t * t * (2.2 - 1.2 * t)
           : t < 0.5
           ? 2 * t * t
           : 1 - Math.pow(-2 * t + 2, 2) / 2;
@@ -305,7 +327,17 @@ function animateCameraGlide({
         fromOffsetZ + (toOffsetZ - fromOffsetZ) * eased
       );
 
-      if (cam && !isXRPresenting) {
+      if (isXRPresenting) {
+        if (skyObj) {
+          const s = fromSkyScale + (toSkyScale - fromSkyScale) * eased;
+          skyObj.scale.set(-s, s, s);
+          skyObj.position.set(
+            fromSkyOffsetX + (toSkyOffsetX - fromSkyOffsetX) * eased,
+            0,
+            fromSkyOffsetZ + (toSkyOffsetZ - fromSkyOffsetZ) * eased
+          );
+        }
+      } else if (cam) {
         cam.fov = fromFov + (toFov - fromFov) * eased;
         cam.updateProjectionMatrix();
       }
@@ -322,10 +354,11 @@ function animateCameraGlide({
 }
 
 /**
- * Comfort-first 450ms walkable glide + crossfade room transition:
- * - Fades in subtle dark peripheral comfort vignette + crossfade
- * - Smoothly glides FOV 80 -> 64 and dollies gently forward toward the step ring
- * - Swaps 360° <a-sky>, resets FOV cleanly to 80, fades out vignette, and triggers 1.5s gaze cooldown
+ * Comfort-first walkable glide + crossfade room transition:
+ * - 550ms smooth forward dolly (1.15m toward target) + progressive zoom (FOV 98 -> 62)
+ *   plus peripheral comfort vignette & #0B0B0C crossfade so walls physically expand
+ * - Swaps 360° <a-sky> & floor step rings behind the fade, resets rig to (0, 1.6, 0)
+ * - Eases FOV cleanly back out (76 -> 98) over 450ms reveal + 1.5s VR gaze cooldown
  */
 async function navigateToZone(targetZoneId, options = {}) {
   if (
@@ -351,12 +384,12 @@ async function navigateToZone(targetZoneId, options = {}) {
   const dirX = -Math.sin(glideAngleRad);
   const dirZ = -Math.cos(glideAngleRad);
 
-  // 1. Comfort vignette + crossfade + subtle forward FOV glide (80 -> 64) over 450ms
+  // 1. Comfort vignette + crossfade + 550ms forward dolly (1.15m) & FOV zoom (98 -> 62)
   if (comfortVignetteEl) comfortVignetteEl.classList.add('is-active');
   fadeOverlay.classList.add('is-active');
 
   const vrFadeOut = state.inVR
-    ? animateVrTransitionVisuals(0, 1, FADE_DURATION_MS)
+    ? animateVrTransitionVisuals(0, 1, GLIDE_OUT_DURATION_MS)
     : Promise.resolve();
 
   const glideOut = animateCameraGlide({
@@ -366,13 +399,24 @@ async function navigateToZone(targetZoneId, options = {}) {
     fromOffsetZ: 0,
     toOffsetX: dirX * DOLLY_DISTANCE,
     toOffsetZ: dirZ * DOLLY_DISTANCE,
-    durationMs: FADE_DURATION_MS,
+    fromSkyScale: 1,
+    toSkyScale: 1.24,
+    fromSkyOffsetX: 0,
+    fromSkyOffsetZ: 0,
+    toSkyOffsetX: -dirX * 6.5,
+    toSkyOffsetZ: -dirZ * 6.5,
+    durationMs: GLIDE_OUT_DURATION_MS,
     easing: 'inOut',
   });
 
-  await Promise.all([waitMs(FADE_DURATION_MS), vrFadeOut, glideOut, decodePanorama(targetZoneId)]);
+  await Promise.all([
+    waitMs(GLIDE_OUT_DURATION_MS),
+    vrFadeOut,
+    glideOut,
+    decodePanorama(targetZoneId),
+  ]);
 
-  // 2. Swap 360° sky texture, floor step rings, reset FOV cleanly to 80, and center rig
+  // 2. Swap 360° sky texture, floor step rings, center rig, and stage reveal FOV (76)
   state.currentZoneId = targetZoneId;
   skyEl.setAttribute('src', `#tex-${targetZoneId}`);
   sharpenSkyTexture();
@@ -382,6 +426,10 @@ async function navigateToZone(targetZoneId, options = {}) {
   if (cameraRigEl?.object3D) {
     cameraRigEl.object3D.position.set(0, BASE_RIG_Y, 0);
   }
+  if (skyEl?.object3D) {
+    skyEl.object3D.scale.set(-1, 1, 1);
+    skyEl.object3D.position.set(0, 0, 0);
+  }
 
   if (smoothLook && !sceneEl?.renderer?.xr?.isPresenting) {
     smoothLook.setOrientation(ZONE_MAP[targetZoneId].initialYaw || 0, 0);
@@ -390,22 +438,33 @@ async function navigateToZone(targetZoneId, options = {}) {
   const cam = sceneEl?.camera;
   const isXRPresenting = Boolean(sceneEl?.renderer?.xr?.isPresenting);
   if (cam && !isXRPresenting) {
-    cam.fov = BASE_FOV;
+    cam.fov = REVEAL_START_FOV;
     cam.updateProjectionMatrix();
   }
 
   // Wait 2 animation frames so WebGL binds the new texture cleanly before revealing
   await nextAnimationFrames(2);
 
-  // 3. Fade out comfort vignette + crossfade over 450ms
+  // 3. Fade out comfort vignette + crossfade & ease FOV back out (76 -> 98) over 450ms
   fadeOverlay.classList.remove('is-active');
   if (comfortVignetteEl) comfortVignetteEl.classList.remove('is-active');
 
   const vrFadeIn = state.inVR
-    ? animateVrTransitionVisuals(1, 0, FADE_DURATION_MS)
-    : waitMs(FADE_DURATION_MS);
+    ? animateVrTransitionVisuals(1, 0, REVEAL_DURATION_MS)
+    : Promise.resolve();
 
-  await Promise.all([waitMs(FADE_DURATION_MS), vrFadeIn]);
+  const glideIn = animateCameraGlide({
+    fromFov: REVEAL_START_FOV,
+    toFov: BASE_FOV,
+    fromOffsetX: 0,
+    fromOffsetZ: 0,
+    toOffsetX: 0,
+    toOffsetZ: 0,
+    durationMs: REVEAL_DURATION_MS,
+    easing: 'out',
+  });
+
+  await Promise.all([waitMs(REVEAL_DURATION_MS), vrFadeIn, glideIn]);
 
   state.isTransitioning = false;
 
@@ -526,12 +585,23 @@ async function handleEnterTour() {
  * Handles WebXR + Stereo Split-Screen VR Box entry & exit, toggling HUD and gaze/mouse cursors.
  */
 function setupVRModeHandlers() {
+  const closeCalibrationPanel = () => {
+    if (vrCalibrationPanel) vrCalibrationPanel.hidden = true;
+    if (vrCalibrateBtn) vrCalibrateBtn.setAttribute('aria-expanded', 'false');
+  };
+
   const setVRState = (enteringVR, isStereoFallback = false) => {
     state.inVR = enteringVR;
     clearTimeout(gazeCooldownTimer);
     document.body.classList.toggle('in-vr', enteringVR);
     document.body.classList.toggle('in-stereo-vr', enteringVR && isStereoFallback);
     hudEl.setAttribute('aria-hidden', enteringVR ? 'true' : 'false');
+    if (vrOverlayEl) {
+      vrOverlayEl.setAttribute('aria-hidden', enteringVR && isStereoFallback ? 'false' : 'true');
+    }
+    if (!enteringVR) {
+      closeCalibrationPanel();
+    }
 
     if (isStereoFallback) {
       if (enteringVR) {
@@ -557,9 +627,68 @@ function setupVRModeHandlers() {
   };
 
   const stereoVR = new StereoVRController(sceneEl, {
+    baseFov: BASE_FOV,
+    opticalFov: VR_OPTICAL_FOV,
     onEnter: () => setVRState(true, true),
     onExit: () => setVRState(false, false),
   });
+
+  // Calibration controls for Cardboard / VR Box headsets
+  const syncCalibrationUI = () => {
+    const presetBtns = document.querySelectorAll('.vr-cal-preset');
+    presetBtns.forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.preset === stereoVR.preset);
+    });
+    const ipdMm = Math.round(stereoVR.eyeSep * 1000);
+    if (vrIpdSlider) vrIpdSlider.value = String(ipdMm);
+    if (vrIpdValue) vrIpdValue.textContent = `${ipdMm} mm`;
+    const fovDeg = Math.round(stereoVR.opticalFov);
+    if (vrFovSlider) vrFovSlider.value = String(fovDeg);
+    if (vrFovValue) vrFovValue.textContent = `${fovDeg}°`;
+  };
+
+  if (vrCalibrateBtn && vrCalibrationPanel) {
+    vrCalibrateBtn.addEventListener('click', () => {
+      vrCalibrateBtn.blur();
+      const willOpen = vrCalibrationPanel.hidden;
+      vrCalibrationPanel.hidden = !willOpen;
+      vrCalibrateBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+  }
+
+  document.querySelectorAll('.vr-cal-preset').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      btn.blur();
+      stereoVR.setPreset(btn.dataset.preset);
+      syncCalibrationUI();
+    });
+  });
+
+  if (vrIpdSlider) {
+    vrIpdSlider.addEventListener('input', () => {
+      const mm = Number(vrIpdSlider.value);
+      stereoVR.setEyeSep(mm / 1000);
+      if (vrIpdValue) vrIpdValue.textContent = `${mm} mm`;
+    });
+  }
+
+  if (vrFovSlider) {
+    vrFovSlider.addEventListener('input', () => {
+      const fov = Number(vrFovSlider.value);
+      stereoVR.setOpticalFov(fov);
+      if (vrFovValue) vrFovValue.textContent = `${fov}°`;
+    });
+  }
+
+  if (vrCalResetBtn) {
+    vrCalResetBtn.addEventListener('click', () => {
+      vrCalResetBtn.blur();
+      stereoVR.resetCalibration();
+      syncCalibrationUI();
+    });
+  }
+
+  syncCalibrationUI();
 
   sceneEl.addEventListener('enter-vr', () => {
     if (!stereoVR.active) setVRState(true, false);

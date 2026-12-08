@@ -128,7 +128,13 @@ export function registerSmoothLookComponent() {
     onPointerDown(e) {
       if (this.isVR || e.button === 2) return;
       if (window.__vyomiTourLocked) return;
-      if (e.target && e.target.closest && e.target.closest('.hud, #welcome-overlay')) return;
+      if (
+        e.target &&
+        e.target.closest &&
+        e.target.closest('.hud, #welcome-overlay, .vr-icon-btn, .vr-calibration-panel')
+      ) {
+        return;
+      }
 
       this.isPointerDown = true;
       this.pointerId = e.pointerId;

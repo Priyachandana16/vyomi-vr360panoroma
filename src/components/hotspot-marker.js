@@ -94,6 +94,19 @@ export function registerHotspotComponents() {
         this.lastAngle = -1;
         this.dotMesh = null;
 
+        const applyRenderOrder = () => {
+          [this.data.dot, this.data.track, this.data.ring].forEach((el, idx) => {
+            const mesh = el?.getObject3D('mesh');
+            if (mesh) {
+              mesh.renderOrder = 1000 + idx;
+            }
+          });
+        };
+        applyRenderOrder();
+        [this.data.dot, this.data.track, this.data.ring].forEach((el) => {
+          if (el) el.addEventListener('object3dset', applyRenderOrder);
+        });
+
         const setDotOpacity = (opacity) => {
           if (!this.data.dot) return;
           if (!this.dotMesh) {
@@ -110,7 +123,7 @@ export function registerHotspotComponents() {
           this.isFusing = true;
           this.fuseStart = performance.now();
           this.lastAngle = -1;
-          setDotOpacity(0.96);
+          setDotOpacity(0.98);
           if (this.data.track) {
             this.data.track.setAttribute('visible', true);
           }
@@ -122,7 +135,7 @@ export function registerHotspotComponents() {
         this.resetFuse = () => {
           this.isFusing = false;
           this.lastAngle = -1;
-          setDotOpacity(0.35);
+          setDotOpacity(0.45);
           if (this.data.track) {
             this.data.track.setAttribute('visible', false);
           }
@@ -150,7 +163,7 @@ export function registerHotspotComponents() {
         const elapsed = performance.now() - this.fuseStart;
         const progress = Math.min(elapsed / this.data.duration, 1);
         const angle = Math.max(0.001, progress * 360);
-        if (Math.abs(angle - this.lastAngle) >= 2 || progress >= 1) {
+        if (Math.abs(angle - this.lastAngle) >= 0.5 || progress >= 1) {
           this.lastAngle = angle;
           this.data.ring.setAttribute('geometry', 'thetaLength', angle);
         }
@@ -203,8 +216,8 @@ export function registerHotspotComponents() {
 
         const onEnter = () => {
           this.hovered = true;
-          this.targetScale = 1.18;
-          this.targetLabelY = 0.46;
+          this.targetScale = 1.24;
+          this.targetLabelY = 0.48;
           document.body.classList.add('is-hotspot-hover');
           syncMeshes();
           if (this.whiteRingMesh && this.whiteRingMesh.material) {
@@ -304,7 +317,7 @@ export function registerHotspotComponents() {
  * Builds a sleek, flat circular Matterport-style floor "step" ring at y = 0.05m
  * with concentric white & brushed gold rings and a clean floating pill label just above it.
  */
-export function createHotspotEntity({ target, label, angleDeg, radius = 4.6 }) {
+export function createHotspotEntity({ target, label, angleDeg, radius = 5.0 }) {
   const rad = THREE.MathUtils.degToRad(angleDeg);
   const x = -Math.sin(rad) * radius;
   const z = -Math.cos(rad) * radius;

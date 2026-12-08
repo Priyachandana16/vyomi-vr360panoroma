@@ -90,6 +90,7 @@ body.is-hotspot-hover .a-canvas {
 #fade-overlay.is-active {
   opacity: 1;
   pointer-events: auto;
+  transition: opacity 540ms cubic-bezier(0.58, 0, 0.88, 0.45);
 }
 
 /* ==========================================================================
@@ -283,35 +284,171 @@ body.in-vr #welcome-overlay {
   display: none !important;
 }
 
-.exit-vr-btn {
+.vr-overlay {
   position: fixed;
-  top: max(14px, env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
+  inset: 0;
   z-index: 45;
   display: none;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  border-radius: 999px;
-  border: 1px solid var(--gold-border);
-  background: var(--glass-bg-elevated);
-  color: var(--text-cream);
-  font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  cursor: pointer;
+  pointer-events: none;
 }
 
-.exit-vr-btn svg {
+body.in-stereo-vr .vr-overlay {
+  display: block;
+}
+
+.vr-center-divider {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1.5px;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.92);
+  pointer-events: none;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.55);
+}
+
+.vr-icon-btn {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(250, 247, 242, 0.22);
+  background: rgba(11, 11, 12, 0.56);
+  color: var(--text-cream);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  pointer-events: auto;
+  cursor: pointer;
+  transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease,
+    transform 180ms ease;
+}
+
+.vr-icon-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: rgba(16, 16, 18, 0.85);
+}
+
+.vr-icon-btn:active {
+  transform: scale(0.94);
+}
+
+.vr-exit-btn {
+  left: max(14px, env(safe-area-inset-left));
+}
+
+.vr-calibrate-btn {
+  right: max(14px, env(safe-area-inset-right));
+}
+
+.vr-calibration-panel {
+  position: fixed;
+  top: calc(max(14px, env(safe-area-inset-top)) + 48px);
+  right: max(14px, env(safe-area-inset-right));
+  width: 248px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--gold-border);
+  background: rgba(11, 11, 12, 0.88);
+  color: var(--text-cream);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vr-calibration-panel[hidden] {
+  display: none;
+}
+
+.vr-cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
   color: var(--gold);
 }
 
-body.in-stereo-vr .exit-vr-btn {
-  display: inline-flex;
+.vr-cal-reset {
+  border: none;
+  background: transparent;
+  color: var(--text-cream-muted);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.vr-cal-reset:hover {
+  color: var(--text-cream);
+}
+
+.vr-cal-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vr-cal-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-cream-muted);
+}
+
+.vr-cal-label strong {
+  color: var(--text-cream);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.vr-cal-presets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.vr-cal-preset {
+  padding: 6px 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(250, 247, 242, 0.16);
+  background: rgba(250, 247, 242, 0.05);
+  color: var(--text-cream-muted);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.vr-cal-preset.is-active {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--bg-matte);
+  font-weight: 600;
+}
+
+.vr-cal-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.vr-cal-slider-row input[type='range'] {
+  width: 100%;
+  accent-color: var(--gold);
+  cursor: pointer;
 }
 
 /* Top-Left Brand & Zone Indicator */
