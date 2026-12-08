@@ -73,7 +73,8 @@ function createLabelTexture(labelText) {
 
 /**
  * Registers custom A-Frame components for:
- * 1. `vyomi-gaze-ring`: animates the golden 2000ms fuse progress ring in VR mode
+ * 1. `vyomi-gaze-ring`: animates the golden 1500ms fuse progress ring in VR mode
+ *    (a JioDive / Cardboard button tap clicks instantly via main.js `triggerGazeClick`)
  * 2. `vyomi-hotspot`: manages floor step ring hover glow/scale and walkable glide click
  */
 export function registerHotspotComponents() {

@@ -19,8 +19,11 @@ const CARDBOARD_VERTEX_SHADER = /* glsl */ `
   }
 `;
 
+const MATTE_BLACK = 0x0b0b0c;
+
 const CARDBOARD_FRAGMENT_SHADER = /* glsl */ `
   precision highp float;
+  const vec3 MATTE = vec3(0.0431, 0.0431, 0.0471); // #0B0B0C
   uniform sampler2D tEye;
   uniform vec2 uLensParams;
   uniform float uAspect;
@@ -43,7 +46,7 @@ const CARDBOARD_FRAGMENT_SHADER = /* glsl */ `
     vec2 srcUv = warped * 0.5 + 0.5;
 
     if (srcUv.x < 0.0 || srcUv.x > 1.0 || srcUv.y < 0.0 || srcUv.y > 1.0) {
-      gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+      gl_FragColor = vec4(MATTE, 1.0);
       return;
     }
 
@@ -57,7 +60,7 @@ const CARDBOARD_FRAGMENT_SHADER = /* glsl */ `
       vig = 1.0 - smoothstep(0.90, 1.0, boxR);
     }
 
-    gl_FragColor = vec4(texel.rgb * vig, 1.0);
+    gl_FragColor = vec4(mix(MATTE, texel.rgb, vig), 1.0);
   }
 `;
 
@@ -84,6 +87,10 @@ export class StereoVRController {
 
     this.originalRender = null;
     this.size = new THREE.Vector2();
+    this.bufferSize = new THREE.Vector2();
+    this.prevClearColor = new THREE.Color();
+    this.prevClearAlpha = 1;
+    this.safeAreaProbe = null;
     this.renderTargetL = null;
     this.renderTargetR = null;
     this.rtWidth = 0;
@@ -97,6 +104,15 @@ export class StereoVRController {
 
     this.onFullscreenChange = this.onFullscreenChange.bind(this);
     this.onKeyDown = this.onKeyDown.bind(this);
+    this.onResize = this.onResize.bind(this);
+    this.safeAreaInsetCss = 0;
+  }
+
+  onResize() {
+    // Re-measure notch insets after rotation; render loop picks it up next frame
+    requestAnimationFrame(() => {
+      this.safeAreaInsetCss = this.readSafeAreaInsetCss();
+    });
   }
 
   setPreset(presetKey) {
@@ -125,9 +141,29 @@ export class StereoVRController {
     this.setOpticalFov(106);
   }
 
-  ensureCompositorResources(halfW, h, dpr) {
-    const targetW = Math.max(1, Math.round(halfW * dpr));
-    const targetH = Math.max(1, Math.round(h * dpr));
+  /**
+   * Reads the landscape notch / rounded-corner safe-area insets (CSS px) via a hidden probe
+   * so both eye boxes can be inset symmetrically and stay perfectly centered.
+   */
+  readSafeAreaInsetCss() {
+    if (!this.safeAreaProbe) {
+      const probe = document.createElement('div');
+      probe.setAttribute('aria-hidden', 'true');
+      probe.style.cssText =
+        'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
+        'padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);';
+      document.body.appendChild(probe);
+      this.safeAreaProbe = probe;
+    }
+    const cs = getComputedStyle(this.safeAreaProbe);
+    const left = parseFloat(cs.paddingLeft) || 0;
+    const right = parseFloat(cs.paddingRight) || 0;
+    return Math.max(left, right);
+  }
+
+  ensureCompositorResources(eyeBufW, bufH) {
+    const targetW = Math.max(1, eyeBufW);
+    const targetH = Math.max(1, bufH);
 
     if (!this.renderTargetL || !this.renderTargetR) {
       const rtOpts = {
@@ -157,7 +193,7 @@ export class StereoVRController {
       this.quadUniforms = {
         tEye: { value: null },
         uLensParams: { value: new THREE.Vector2(this.k1, this.k2) },
-        uAspect: { value: halfW / Math.max(1, h) },
+        uAspect: { value: targetW / targetH },
       };
       this.quadMaterial = new THREE.ShaderMaterial({
         uniforms: this.quadUniforms,
@@ -210,7 +246,8 @@ export class StereoVRController {
 
     const stereoCamera = this.stereoCamera;
     const proxyCamera = this.proxyCamera;
-    const size = this.size;
+
+    this.safeAreaInsetCss = this.readSafeAreaInsetCss();
 
     const stereoRender = () => {
       if (!this.active) return;
@@ -228,19 +265,28 @@ export class StereoVRController {
           scene.camera.updateMatrixWorld();
         }
 
-        renderer.getSize(size);
-        const w = Math.max(2, size.width);
-        const h = Math.max(1, size.height);
-        const halfW = Math.floor(w / 2);
-        const dpr = Math.min(renderer.getPixelRatio ? renderer.getPixelRatio() : 1, 2.5);
+        // Work in exact drawing-buffer pixels so eye boxes never leave a fractional sliver
+        const pr = renderer.getPixelRatio ? renderer.getPixelRatio() : 1;
+        renderer.getDrawingBufferSize(this.bufferSize);
+        const bufW = Math.max(2, Math.floor(this.bufferSize.x));
+        const bufH = Math.max(1, Math.floor(this.bufferSize.y));
 
-        this.ensureCompositorResources(halfW, h, dpr);
+        // Symmetric notch / safe-area inset on both outer edges keeps the two eyes centered
+        const insetBuf = Math.min(
+          Math.floor(bufW * 0.12),
+          Math.round(this.safeAreaInsetCss * pr)
+        );
+        const eyeBufW = Math.max(1, Math.floor((bufW - insetBuf * 2) / 2));
+        const leftX = insetBuf;
+        const rightX = bufW - insetBuf - eyeBufW;
+
+        this.ensureCompositorResources(eyeBufW, bufH);
 
         // Apply Cardboard wide optical FOV while preserving walkable glide zoom deltas
         const currentSceneFov = scene.camera.fov || this.baseFov;
         const glideDelta = currentSceneFov - this.baseFov;
         proxyCamera.fov = THREE.MathUtils.clamp(this.opticalFov + glideDelta, 58, 120);
-        proxyCamera.aspect = w / h;
+        proxyCamera.aspect = (eyeBufW * 2) / bufH;
         proxyCamera.near = scene.camera.near;
         proxyCamera.far = scene.camera.far;
         proxyCamera.zoom = scene.camera.zoom || 1;
@@ -253,6 +299,8 @@ export class StereoVRController {
 
         const prevAutoClear = renderer.autoClear;
         renderer.autoClear = false;
+        renderer.getClearColor(this.prevClearColor);
+        this.prevClearAlpha = renderer.getClearAlpha();
 
         // 1. Render Left & Right eyes cleanly into offscreen WebGLRenderTargets
         renderer.setScissorTest(false);
@@ -265,29 +313,33 @@ export class StereoVRController {
         renderer.clear();
         renderer.render(scene.object3D, stereoCamera.cameraR);
 
-        // 2. Composite both eyes to screen with Cardboard barrel pre-distortion + lens vignette
+        // 2. Clear the ENTIRE canvas to matte black #0B0B0C (no leftover corner slivers)
         renderer.setRenderTarget(null);
-        this.quadUniforms.uLensParams.value.set(this.k1, this.k2);
-        this.quadUniforms.uAspect.value = halfW / h;
+        renderer.setClearColor(MATTE_BLACK, 1);
+        renderer.setScissorTest(false);
+        renderer.setViewport(0, 0, bufW / pr, bufH / pr);
+        renderer.clear(true, true, true);
 
+        // 3. Composite both eyes with Cardboard barrel pre-distortion + rounded lens mask.
+        //    three.js multiplies viewport/scissor by the pixel ratio and rounds, so passing
+        //    bufferPx / pr lands on exact integer drawing-buffer pixels.
+        this.quadUniforms.uLensParams.value.set(this.k1, this.k2);
+        this.quadUniforms.uAspect.value = eyeBufW / bufH;
         renderer.setScissorTest(true);
 
-        // Left Eye Half
-        renderer.setScissor(0, 0, halfW, h);
-        renderer.setViewport(0, 0, halfW, h);
-        renderer.clear();
+        renderer.setScissor(leftX / pr, 0, eyeBufW / pr, bufH / pr);
+        renderer.setViewport(leftX / pr, 0, eyeBufW / pr, bufH / pr);
         this.quadUniforms.tEye.value = this.renderTargetL.texture;
         renderer.render(this.quadScene, this.quadCamera);
 
-        // Right Eye Half
-        renderer.setScissor(halfW, 0, w - halfW, h);
-        renderer.setViewport(halfW, 0, w - halfW, h);
-        renderer.clear();
+        renderer.setScissor(rightX / pr, 0, eyeBufW / pr, bufH / pr);
+        renderer.setViewport(rightX / pr, 0, eyeBufW / pr, bufH / pr);
         this.quadUniforms.tEye.value = this.renderTargetR.texture;
         renderer.render(this.quadScene, this.quadCamera);
 
         renderer.setScissorTest(false);
-        renderer.setViewport(0, 0, w, h);
+        renderer.setViewport(0, 0, bufW / pr, bufH / pr);
+        renderer.setClearColor(this.prevClearColor, this.prevClearAlpha);
         renderer.autoClear = prevAutoClear;
       }
 
@@ -310,6 +362,8 @@ export class StereoVRController {
 
     document.addEventListener('fullscreenchange', this.onFullscreenChange);
     window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('resize', this.onResize);
+    window.addEventListener('orientationchange', this.onResize);
 
     if (this.onEnter) this.onEnter();
   }
@@ -346,6 +400,8 @@ export class StereoVRController {
 
     document.removeEventListener('fullscreenchange', this.onFullscreenChange);
     window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('orientationchange', this.onResize);
 
     scene.resize();
     if (this.onExit) this.onExit();

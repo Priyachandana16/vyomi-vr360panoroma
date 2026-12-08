@@ -37,6 +37,14 @@ export const ZONES = [
     shortName: 'Strength',
     subtitle: 'Panatta Biomechanics & Free Weights',
     initialYaw: 0,
+    nextZone: 'dumbbells',
+  },
+  {
+    id: 'dumbbells',
+    name: 'Dumbbell Section',
+    shortName: 'Dumbbells',
+    subtitle: 'Free Weights, Benches & Mirror Gallery',
+    initialYaw: 0,
     nextZone: 'hyrox',
   },
   {
@@ -126,8 +134,14 @@ export const HOTSPOTS_BY_ZONE = {
     { target: 'strength', label: 'Next · Strength Floor', angleDeg: 152, radius: 5.0 },
   ],
   strength: [
-    { target: 'hyrox', label: 'Next · HYROX Arena', angleDeg: 0, radius: 5.1 },
+    { target: 'dumbbells', label: 'Next · Dumbbell Section', angleDeg: 100, radius: 5.0 },
+    { target: 'hyrox', label: 'HYROX Arena', angleDeg: 0, radius: 5.1 },
     { target: 'reception', label: 'Back to Reception', angleDeg: -158, radius: 4.9 },
+  ],
+  dumbbells: [
+    { target: 'strength', label: 'Strength Floor', angleDeg: -79, radius: 5.0 },
+    { target: 'hyrox', label: 'Next · HYROX Arena', angleDeg: -115, radius: 5.1 },
+    { target: 'reception', label: 'Back to Reception', angleDeg: 115, radius: 5.0 },
   ],
   hyrox: [
     { target: 'pilates', label: 'Next · Pilates Studio', angleDeg: 0, radius: 5.1 },

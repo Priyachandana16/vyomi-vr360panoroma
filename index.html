@@ -53,7 +53,7 @@
         <!-- Luxury Asset Preloader -->
         <div id="loader-container" class="loader-container">
           <div class="loader-meta">
-            <span id="loader-status">PREPARING 360° PANORAMAS</span>
+            <span id="loader-status">PREPARING __VYOMI_PANORAMA_COUNT__ × 360° PANORAMAS</span>
             <span id="loader-percent">0%</span>
           </div>
           <div class="loader-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -262,13 +262,14 @@
               material="shader: flat; color: #0B0B0C; opacity: 0; transparent: true; side: back; depthTest: false; depthWrite: false"
             ></a-sphere>
 
-            <!-- Hands-Free VR Headset Gaze Reticle (at 10m stereo focus so both eyes converge cleanly on one dot) -->
+            <!-- Hands-Free VR Headset Gaze Reticle (drawn at 10m stereo focus so both eyes converge on one dot;
+                 raycaster origin is offset +10m back to the eye so it hits the ~5m floor step rings) -->
             <a-entity
               id="vr-gaze-cursor"
               position="0 0 -10"
               visible="false"
               cursor="fuse: true; fuseTimeout: 1500"
-              raycaster="objects: .clickable; far: 30; enabled: false"
+              raycaster="objects: .clickable; origin: 0 0 10; direction: 0 0 -1; far: 30; enabled: false"
             >
               <!-- Idle State: Subtle small white center dot (45% opacity) -->
               <a-circle

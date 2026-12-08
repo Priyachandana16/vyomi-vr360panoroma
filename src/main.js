@@ -166,9 +166,17 @@ function animateVrTransitionVisuals(fromOpacity, toOpacity, durationMs) {
   });
 }
 
+// The reticle is drawn 10m ahead for comfortable stereo convergence, so its ray origin is
+// pulled back +10m to the eye. (A-Frame's `cursor` resets origin on init, so re-apply it here.)
+const GAZE_RAY_ORIGIN = { x: 0, y: 0, z: 10 };
+
 function setGazeRaycasterEnabled(enabled) {
   if (!vrGazeCursorEl) return;
-  vrGazeCursorEl.setAttribute('raycaster', 'enabled', Boolean(enabled));
+  vrGazeCursorEl.setAttribute('raycaster', {
+    enabled: Boolean(enabled),
+    origin: GAZE_RAY_ORIGIN,
+    direction: { x: 0, y: 0, z: -1 },
+  });
   if (!enabled) {
     vrGazeCursorEl.emit('vyomi-gaze-reset');
   }
@@ -182,6 +190,72 @@ function scheduleGazeCooldownUnlock() {
       setGazeRaycasterEnabled(true);
     }
   }, ARRIVAL_COOLDOWN_MS);
+}
+
+/**
+ * Returns the `.clickable` floor step the VR gaze reticle is currently resting on, if any.
+ */
+function getGazeTargetHotspot() {
+  const raycaster = vrGazeCursorEl?.components?.raycaster;
+  if (!raycaster || !raycaster.data?.enabled) return null;
+  const hit = (raycaster.intersectedEls || []).find(
+    (el) => el && el.isConnected && el.classList?.contains('clickable')
+  );
+  return hit || null;
+}
+
+/**
+ * JioDive / Cardboard physical button (taps the screen), Enter / Space, or WebXR `select`:
+ * if the gaze dot is on a floor step, click it instantly instead of waiting for the 1.5s fuse.
+ */
+let lastHeadsetTriggerAt = 0;
+function triggerGazeClick() {
+  if (!state.inVR || state.isTransitioning) return false;
+  const now = performance.now();
+  // touchstart + pointerdown both fire for a single physical press; collapse them
+  if (now - lastHeadsetTriggerAt < 350) return false;
+  const target = getGazeTargetHotspot();
+  if (!target) return false;
+  lastHeadsetTriggerAt = now;
+  vrGazeCursorEl.emit('vyomi-gaze-reset');
+  target.emit('click', { cursorEl: vrGazeCursorEl, intersectedEl: target }, true);
+  return true;
+}
+
+function setupHeadsetButtonTrigger() {
+  const isVrUiTarget = (target) =>
+    target instanceof Element &&
+    Boolean(target.closest('.vr-icon-btn, .vr-calibration-panel'));
+
+  const onPress = (e) => {
+    if (!state.inVR || isVrUiTarget(e.target)) return;
+    // A tap outside the open settings panel just dismisses it
+    if (vrCalibrationPanel && !vrCalibrationPanel.hidden) {
+      vrCalibrationPanel.hidden = true;
+      vrCalibrateBtn?.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    triggerGazeClick();
+  };
+
+  window.addEventListener('touchstart', onPress, { passive: true, capture: true });
+  window.addEventListener('pointerdown', onPress, { capture: true });
+
+  window.addEventListener('keydown', (e) => {
+    if (!state.inVR || e.repeat) return;
+    if (e.key !== 'Enter' && e.key !== ' ' && e.code !== 'Space') return;
+    if (isVrUiTarget(e.target) || e.target instanceof HTMLInputElement) return;
+    if (triggerGazeClick()) e.preventDefault();
+  });
+
+  // Native WebXR controllers / Cardboard viewer button
+  sceneEl.addEventListener('enter-vr', () => {
+    const session = sceneEl.renderer?.xr?.getSession?.();
+    if (session && !session.__vyomiSelectBound) {
+      session.__vyomiSelectBound = true;
+      session.addEventListener('select', () => triggerGazeClick());
+    }
+  });
 }
 
 function waitMs(ms) {
@@ -762,6 +836,7 @@ function init() {
   updateHudForZone('reception');
   setupAssetPreloader();
   setupVRModeHandlers();
+  setupHeadsetButtonTrigger();
 
   // Ensure crisp full-resolution DPR, initial arrival orientation, and sky sharpness
   const applyInitialOrientation = () => {

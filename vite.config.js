@@ -8,6 +8,7 @@ const ZONES = [
   'cabins',
   'wall',
   'strength',
+  'dumbbells',
   'hyrox',
   'pilates',
   'zumba',
@@ -65,7 +66,9 @@ function vyomiPanoramasPlugin() {
         )
         .join('\n');
 
-      return html.replace('<!-- VYOMI_PANORAMA_ASSETS -->', assetTags);
+      return html
+        .replace('<!-- VYOMI_PANORAMA_ASSETS -->', assetTags)
+        .replaceAll('__VYOMI_PANORAMA_COUNT__', String(Object.keys(assets).length));
     },
   };
 }
