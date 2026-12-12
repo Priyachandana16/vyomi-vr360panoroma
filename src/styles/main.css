@@ -289,11 +289,24 @@ body.in-vr #welcome-overlay {
   inset: 0;
   z-index: 45;
   display: none;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
   pointer-events: none;
 }
 
 body.in-stereo-vr .vr-overlay {
   display: block;
+}
+
+body.in-vr a-scene,
+body.in-vr .a-canvas {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background-color: #0b0b0c !important;
 }
 
 .vr-center-divider {

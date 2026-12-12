@@ -7,7 +7,7 @@
 
 export const VR_DISTORTION_PRESETS = {
   cardboard: { label: 'Cardboard', k1: 0.26, k2: 0.12 },
-  vrbox: { label: 'VR Box', k1: 0.34, k2: 0.18 },
+  jiodive: { label: 'JioDive', k1: 0.32, k2: 0.16 },
   flat: { label: 'Flat', k1: 0.0, k2: 0.0 },
 };
 
@@ -45,12 +45,12 @@ const CARDBOARD_FRAGMENT_SHADER = /* glsl */ `
     vec2 warped = p * warp * preScale;
     vec2 srcUv = warped * 0.5 + 0.5;
 
-    if (srcUv.x < 0.0 || srcUv.x > 1.0 || srcUv.y < 0.0 || srcUv.y > 1.0) {
+    if (srcUv.x <= 0.001 || srcUv.x >= 0.999 || srcUv.y <= 0.001 || srcUv.y >= 0.999) {
       gl_FragColor = vec4(MATTE, 1.0);
       return;
     }
 
-    vec4 texel = texture2D(tEye, srcUv);
+    vec4 texel = texture2D(tEye, clamp(srcUv, 0.002, 0.998));
 
     // Soft rounded YouTube VR / Cardboard lens edge mask
     float vig = 1.0;

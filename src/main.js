@@ -227,19 +227,32 @@ function setupHeadsetButtonTrigger() {
     target instanceof Element &&
     Boolean(target.closest('.vr-icon-btn, .vr-calibration-panel'));
 
-  const onPress = (e) => {
-    if (!state.inVR || isVrUiTarget(e.target)) return;
-    // A tap outside the open settings panel just dismisses it
+  const dismissCalIfOpen = () => {
     if (vrCalibrationPanel && !vrCalibrationPanel.hidden) {
       vrCalibrationPanel.hidden = true;
       vrCalibrateBtn?.setAttribute('aria-expanded', 'false');
-      return;
+      return true;
     }
+    return false;
+  };
+
+  const onTouchOrNonMousePress = (e) => {
+    if (!state.inVR || isVrUiTarget(e.target)) return;
+    if (e.type === 'pointerdown' && e.pointerType === 'mouse') return;
+    if (dismissCalIfOpen()) return;
     triggerGazeClick();
   };
 
-  window.addEventListener('touchstart', onPress, { passive: true, capture: true });
-  window.addEventListener('pointerdown', onPress, { capture: true });
+  window.addEventListener('touchstart', onTouchOrNonMousePress, { passive: true, capture: true });
+  window.addEventListener('pointerdown', onTouchOrNonMousePress, { capture: true });
+
+  // Desktop Stereo VR preview: trigger on clean mouse click (ignore drags)
+  window.addEventListener('pointerup', (e) => {
+    if (!state.inVR || e.pointerType !== 'mouse' || e.button === 2) return;
+    if (window.__vyomiWasDragging || isVrUiTarget(e.target)) return;
+    if (dismissCalIfOpen()) return;
+    triggerGazeClick();
+  });
 
   window.addEventListener('keydown', (e) => {
     if (!state.inVR || e.repeat) return;
